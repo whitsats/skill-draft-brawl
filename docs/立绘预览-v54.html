@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>千灯夜市 · 八人立绘集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 4% 56px;max-width:1460px;font:15px/1.6 "Microsoft YaHei","PingFang SC",sans-serif;color:#fffbf4;background:#181521 radial-gradient(ellipse at 90% 0,#3c2a47,transparent 65%) fixed}
+header,h2,footer{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;flex-wrap:wrap}
+h1,h2{margin:0}h1{font:700 clamp(24px,4vw,40px)/1.5 Georgia,"Songti SC",serif;letter-spacing:3px}
+header small{font-size:12px;letter-spacing:3px;color:#ffcf8e}
+h2{font-size:21px;margin:30px 0 12px}h2 img{width:40px;height:40px;object-fit:cover;border:1px solid #d8ac81;border-radius:12px 4px}
+h2 small{color:#dacbdc;font-size:13px;font-weight:400}h2:after{content:"";height:1px;flex:1;background:#f2d6ad29}
+button,select,a{cursor:pointer;font:inherit;color:#fff3d8;border:1px solid #fff3d833;border-radius:10px;background:#302839;padding:8px 14px;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:#ffcb74}
+:focus-visible{outline:3px solid #ffcb74;outline-offset:3px}
+section{display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(6px,1vw,16px)}
+section button{padding:0;position:relative;border-radius:18px 5px;overflow:hidden;color:#fffdf6}
+section img{width:100%;height:auto;aspect-ratio:653/793;display:block}
+section span{display:block;position:absolute;inset:auto 0 0;padding:22px 0 7px;background:linear-gradient(transparent,#100c19dc 85%);text-shadow:0 1px 4px #08060c;font-weight:700;letter-spacing:2px}
+section button:hover img{filter:brightness(1.08)}
+dialog{border:1px solid #ffdea977;background:#241e31;color:#fff3d8;border-radius:18px;padding:0;max-width:94vw;overflow:hidden}
+dialog::backdrop{background:#0d0a17ed}
+#full{max-width:92vw;max-height:calc(94dvh - 72px);width:auto;display:block;margin:auto}
+footer{padding:8px;justify-content:space-between;font-weight:700}
+#close{position:absolute;top:10px;right:10px;background:#17101fcc;border-radius:50%;width:40px;height:40px;font-size:24px;line-height:36px;padding:0}
+@media(max-width:780px){section{grid-template-columns:repeat(3,1fr)}body{padding-top:18px}h2{margin-top:18px}section span{font-size:13px}header a,select{font-size:14px;padding:7px 9px}footer{gap:4px;font-size:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div><small>选技大乱斗　✦　千灯夜市</small><h1>八人立绘集</h1></div>
+  <div><select aria-label="筛选选手"><option value="">全部选手</option></select>　<a href="../index.html">进入游戏 →</a></div>
+</header>
+<main></main>
+<dialog aria-labelledby="caption">
+  <button id="close" aria-label="关闭">×</button>
+  <img id="full" alt="">
+  <footer><button id="prev" aria-label="上一张">←</button><span id="caption" aria-live="polite"></span><button id="next" aria-label="下一张">→</button></footer>
+</dialog>
+<script src="../js/data.js"></script>
+<script>
+const poses=[['ready','战前'],['first','冠军'],['second','亚军'],['third','季军'],['fourth','殿军'],['loss','失利']];
+const main=document.querySelector('main'), select=document.querySelector('select'), modal=document.querySelector('dialog');
+const full=document.querySelector('#full'), caption=document.querySelector('#caption');
+const roster=DATA.HEROES.slice().sort((a,b)=>Number(b.id==='chatgpt')-Number(a.id==='chatgpt'));
+for(const hero of roster)select.add(new Option(hero.name,hero.id));
+let current=0;
+function draw(){
+  main.innerHTML=roster.filter(h=>!select.value||select.value===h.id).map(h=>
+    '<h2><img src="../assets/avatars/'+h.id+'.webp" alt="">'+h.name+' <small>'+h.nick+'</small></h2><section>'+
+    poses.map(([key,name])=>'<button aria-label="'+h.name+' · '+name+'"><img src="../assets/key-art/'+h.id+'-'+key+'.webp" alt=""><span>'+name+'</span></button>').join('')+
+    '</section>'
+  ).join('');
+}
+function show(i){
+  const items=main.querySelectorAll('button');
+  current=(i+items.length)%items.length;
+  const item=items[current];
+  full.src=item.querySelector('img').src;
+  full.alt=caption.textContent=item.getAttribute('aria-label');
+  if(!modal.open)modal.showModal();
+}
+select.onchange=draw;
+main.onclick=e=>{
+  const target=e.target.closest('button');
+  if(target)show([...main.querySelectorAll('button')].indexOf(target));
+};
+document.querySelector('#close').onclick=()=>modal.close();
+document.querySelector('#prev').onclick=()=>show(current-1);
+document.querySelector('#next').onclick=()=>show(current+1);
+modal.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(current+(e.key==='ArrowLeft'?-1:1))}
+};
+draw();
+</script>
+</body>
+</html>

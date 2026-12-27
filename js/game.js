@@ -1,24 +1,33 @@
 /* 选技大乱斗 · 对局逻辑层（不依赖 DOM）
- * 负责存档、八人状态、十四轮流程、八人抢流派、共用牌池、夜市商店、抽卡/宝物、AI 独立构筑、配对与结算。
+ * 负责存档、八人状态、轮次流程、八人抢流派、共用牌池、夜市商店、抽卡/宝物、AI 独立构筑、配对与结算。
  *
  * 规则要点：
- *  - 14 轮制：第 3 / 6 / 9 / 12 轮打 PvE 试炼（小怪爆卡/金币/装备 + 胜利宝物），其余 10 轮逛商店后两两 1v1。
+ *  - 16 轮制。四场试炼先结算怪物余血奖励，每轮逛夜市后打 1v1。
  *  - 开局「开市立派」：八人轮流认领主修流派；多人同系会用同一副有限牌池互相卡牌。
  *  - 每张技能牌有固定份数（普通 12 / 稀有 7 / 史诗 4），谁拿走一份，别人就少一份；牌池剩多少在商店与流派弹层实时显示。
  *  - 卡池按轮次解锁（1 / 3 / 4 / 5 / 6 / 8 / 10 轮），流派羁绊 3 / 4 / 8 张起势；凑满 8 张且本系至少 5 张 3★ 才触发满阶与「溢出」（满阶起 1 层）。
  *  - 满阶后把本系 3★ 牌「升档」到 4★/5★：每次消耗 1 张牌池同系牌材料 + 4 金币，溢出 +1 层，最多 5 层；AI 也会用超过存款的余钱升档。
  *  - 商店每次随机上 3 件货，可花 1 金币刷新、可锁货留到下一轮、可卖牌返还 50% 金币并退回牌池；主修流派在商店里便宜 1 金币。
- *  - 第 5 轮起可免费转一次主修。
+ *  - 第 5 轮起可免费转一次主修，第 7 轮可免费改一次副修并激活擂台合招。
  */
 (function (G) {
   'use strict';
   const D = G.DATA, E = G.ENGINE, C = D.CONFIG;
   const RUN_KEY = 'xjdl_run_v1';
   const META_KEY = 'xjdl_meta_v1';
-  const RUN_VERSION = 8;
+  const RUN_VERSION = 9;
+  const LAMP = Object.freeze({ cost: 6, start: 10, fateEnd: 12, offer: 3, take: 2 });
+  const isHigh = c => c.grade === 'SSR' || c.grade === 'UR';
+  const currentLoss = C.lossDamage.slice();
+  C.seasonLoss = currentLoss;
+  function rulesFor(version) {
+    C.legacy = version === 8;
+    C.maxRounds = C.legacy ? 14 : 16;
+    C.lossDamage = C.legacy ? [0,3,4,4,4,5,5,5,6,6,7,7,8,8,9] : currentLoss.slice();
+  }
 
   function storageGet(key) {
-    try { return G.localStorage ? G.localStorage.getItem(key) : null; } catch (e) { return null; }
+    try { return G.localStorage ? G.localStorage.getItem(key) : null; } catch (e) { storageBroken = true; return null; }
   }
   function storageSet(key, val) {
     try { if (G.localStorage) { G.localStorage.setItem(key, val); return true; } } catch (e) { /* 忽略隐私模式等 */ }
@@ -45,18 +54,26 @@
     if (!D.HERO_BY_ID[meta.lastHero]) meta.lastHero = 'chatgpt';
     return meta;
   }
+  function hasStorage() {
+    try { if (G.localStorage) return true; } catch (e) { /* 存储属性本身也可能禁止访问 */ }
+    storageBroken = true;
+    return false;
+  }
   function saveMeta() {
-    if (!G.localStorage) return;
+    if (!hasStorage()) return;
     if (!storageSet(META_KEY, JSON.stringify(meta))) storageBroken = true;
   }
   function loadRun() {
     run = null;
     legacyRun = false;
+    rulesFor(RUN_VERSION);
     try {
       const raw = storageGet(RUN_KEY);
       if (!raw) return null;
       const r = JSON.parse(raw);
-      if (r && r.version === RUN_VERSION && r.players && r.players.length === 8 && r.phase) {
+      if (r && [8,RUN_VERSION].includes(r.version) && r.players && r.players.length === 8 && r.phase) {
+        rulesFor(r.version);
+        if (!C.legacy && (!r.ultimates || !r.trials || !r.pool || !Array.isArray(r.opened))) { rulesFor(RUN_VERSION); return null; }
         if (r.tournamentOver && r.tournamentFinished == null) {
           const aliveN = r.players.filter((p) => p.alive).length;
           r.tournamentFinished = aliveN <= 1 || r.round >= C.maxRounds;
@@ -65,7 +82,12 @@
           if (r.tournamentFinished && !r.tournamentEndRound) r.tournamentEndRound = r.round;
           if (r.playerExitLeaderId == null && r.ranking && r.ranking.length) r.playerExitLeaderId = r.ranking[0];
         }
+        r.players.forEach(p => { if (p.secondSwitched == null) p.secondSwitched = false; });
         run = r;
+        if (!r.lastMatches && r.lastRound?.pairs) {
+          rememberMatches(r.lastRound.round, r.lastRound.pairs, r.lastRound.bye);
+        }
+        if (r.tournamentOver) releaseLockedStock();
       }
       else if (r) legacyRun = true;
     } catch (e) { run = null; }
@@ -73,12 +95,12 @@
   }
   function saveRun() {
     if (!run) { storageRemove(RUN_KEY); return false; }
-    if (!G.localStorage) return false;
+    if (!hasStorage()) return false;
     const ok = storageSet(RUN_KEY, JSON.stringify(run));
     if (!ok) storageBroken = true;
     return ok;
   }
-  function clearRun() { run = null; storageRemove(RUN_KEY); }
+  function clearRun() { rulesFor(RUN_VERSION); run = null; storageRemove(RUN_KEY); }
 
   /* ---------------- 随机数：状态存在 run.rngState 中，随存档保存 ---------------- */
   function runRand() {
@@ -98,7 +120,7 @@
 
   /* ---------------- 小工具 ---------------- */
   const loadoutOf = (p) => ({ heroId: p.heroId, cards: p.cards, treasures: p.treasures });
-  const heroSpec = (p, side, info) => E.makeHeroSpec(side, loadoutOf(p), Object.assign({ gold: p.gold, ownerName: p.isPlayer ? '你' : p.name, label: p.isPlayer ? heroName(p) : p.name, player: !!p.isPlayer, mainArch: p.mainArch || null }, info || {}));
+  const heroSpec = (p, side, info) => E.makeHeroSpec(side, loadoutOf(p), Object.assign({ gold: p.gold, ownerName: p.isPlayer ? '你' : p.name, label: p.isPlayer ? heroName(p) : p.name, player: !!p.isPlayer, mainArch: p.mainArch || null, secondArch: p.secondArch || null }, info || {}));
   const heroName = (p) => (D.HERO_BY_ID[p.heroId] || D.HEROES[0]).name;
   function isPveRound(round) { return C.pveRounds.indexOf(round) >= 0; }
   /** 某流派克制哪些流派（它能打赢谁） */
@@ -114,7 +136,7 @@
       alive: true, wins: 0, losses: 0, damage: 0, healing: 0, byes: 0, eliminatedRound: 0,
       archPrefs: archPrefs || [], lobbyBonus: 0,
       mainArch: null, secondArch: null, draftWhy: '', draftStyle: hero.draftStyle || 'follow',
-      mainSwitched: false,
+      mainSwitched: false, secondSwitched: false,
       smith: 0,
     };
   }
@@ -133,16 +155,36 @@
   }
 
   /* ---------------- 共用牌池 ---------------- */
+  function rollFinales() {
+    // 独立种子让浏览牌表、读档都不改变抽卡或对阵。
+    const rand = E.makeRng(run.seed ^ 0x7e8a4261);
+    return Object.fromEntries(run.opened.map(id => {
+      const choices = D.FINISHERS[id];
+      return [id, choices[Math.floor(rand() * choices.length)]];
+    }));
+  }
+  function finaleOf(arch) {
+    const list = D.FINISHERS[arch];
+    if (!run || !list || !run.opened.includes(arch)) return null;
+    return D.CARD_BY_ID[(run.ultimates && run.ultimates[arch]) || list[0]];
+  }
+  function inRotation(c) {
+    return !c.finale || c === finaleOf(c.arch);
+  }
+  function activeCards(arch) {
+    if (!run || !isOpenedArch(arch)) return [];
+    return D.CARDS.filter(c => c.arch === arch && inRotation(c)).sort((a,b) => a.unlock - b.unlock);
+  }
   function makePool() {
     const pool = {};
-    D.CARDS.forEach((c) => { pool[c.id] = C.poolCopies[c.rarity] || 2; });
+    D.CARDS.forEach((c) => { if (isOpenedArch(c.arch) && inRotation(c)) pool[c.id] = C.poolCopies[c.rarity] || 2; });
     return pool;
   }
   function poolLeft(id) { return (run && run.pool && run.pool[id]) || 0; }
   function releaseCopies(ids) {
     (ids || []).forEach((id) => {
       const c = D.CARD_BY_ID[id];
-      if (!c || !run.pool) return;
+      if (!c || !run.pool || !inRotation(c)) return;
       run.pool[id] = Math.min(C.poolCopies[c.rarity] || 2, (run.pool[id] || 0) + 1);
     });
   }
@@ -151,6 +193,37 @@
       if (!D.CARD_BY_ID[id] || !run.pool) return;
       run.pool[id] = Math.max(0, (run.pool[id] || 0) - 1);
     });
+  }
+  function releaseLockedStock() {
+    if (C.legacy || !run.nextShop) return;
+    // 玩家离场后解除摊货预留。这些牌从未进入构筑，不计入淘汰退牌上限。
+    releaseCopies(run.nextShop.items.filter(item => !item.sold).map(item => item.id));
+    run.nextShop = null;
+  }
+  // 正常推进和玩家出局后续算共用这个入口。先回流，再发试炼奖励和摊货。
+  function prepareRound(round) {
+    run.round = round;
+    if (C.legacy || run.restock?.round === round) return;
+    const restock = run.restock = { round, count: 0, highIds: [] };
+    if (round === 1) return;
+    for (const p of run.players) {
+      if (p.alive || p.eliminatedRound !== round - 1) continue;
+      // 构筑留作战报快照。只看持有的牌种，不按星级或升档材料还牌。
+      const rand = E.makeRng(run.seed ^ (round * 1024 + p.id));
+      const sorted = Object.keys(p.cards).filter(id => {
+        const c = D.CARD_BY_ID[id];
+        return p.cards[id] > 0 && c && c.grade !== 'UR' && inRotation(c)
+          && run.pool[id] < C.poolCopies[c.rarity];
+      }).map(id => ({ id, tie: rand() }))
+        .sort((a, b) => poolLeft(a.id) - poolLeft(b.id) || a.tie - b.tie);
+      // 只在原上限内优先安排一个断货 SSR，余下按原顺序处理。
+      const priority = sorted.findIndex(x => !poolLeft(x.id) && D.CARD_BY_ID[x.id].grade === 'SSR');
+      if (priority > 0) sorted.unshift(...sorted.splice(priority, 1));
+      const ids = sorted.slice(0, C.returnLimit).map(x => x.id);
+      releaseCopies(ids);
+      restock.highIds.push(...ids.filter(id => isHigh(D.CARD_BY_ID[id])));
+      restock.count += ids.length;
+    }
   }
   function poolArchLeft(arch) {
     if (!run || !run.pool) return 0;
@@ -161,7 +234,7 @@
   function poolArchCap(arch) {
     if (!run) return 0;
     let n = 0;
-    D.CARDS.forEach((c) => { if (c.arch === arch && c.unlock <= run.round) n += C.poolCopies[c.rarity] || 0; });
+    D.CARDS.forEach((c) => { if (c.arch === arch && inRotation(c) && c.unlock <= run.round) n += C.poolCopies[c.rarity] || 0; });
     return n;
   }
   /** 牌池总览：本轮已开放（本局开放的 8 系 + 中立，且已解锁）还剩多少 / 总量；lockedLeft = 未解锁份数 */
@@ -170,7 +243,7 @@
     if (!run || !run.pool) return out;
     D.CARDS.forEach((c) => {
       const max = C.poolCopies[c.rarity] || 0;
-      if (!isOpenedArch(c.arch)) return;           // 本局没开放的 4 个流派不参与抽卡
+      if (!isOpenedArch(c.arch) || !inRotation(c)) return;
       if (c.unlock <= run.round) {
         const l = run.pool[c.id] || 0;
         out.left += l; out.cap += max; out.rarity[c.rarity].left += l; out.rarity[c.rarity].cap += max;
@@ -199,6 +272,7 @@
 
   /* ---------------- 开局：八人抢流派（开市立派） ---------------- */
   function newRun(heroId) {
+    rulesFor(RUN_VERSION);
     const hero = D.HERO_BY_ID[heroId] || D.HEROES[0];
     const seed = E.randSeed();
     run = {
@@ -213,6 +287,8 @@
     };
     run.rngState = seed || 1;
     run.opened = shuffleRun(D.ARCH_IDS).slice(0, 8);
+    run.ultimates = rollFinales();
+    run.trials = G.TRIALS.plan(E,seed);
     run.pool = makePool();
     // 玩家
     run.players.push(createPlayer(0, hero.id, true, '你', []));
@@ -251,7 +327,7 @@
     for (const arch of run.opened) {
       const n = crowd[arch] || 0;
       const prefIdx = prefs.indexOf(arch);
-      let score = prefIdx === 0 ? 4.2 : prefIdx === 1 ? 3.0 : 0.7;
+      let score = prefIdx === 0 ? 4.2 : prefIdx === 1 ? 3.0 : prefIdx >= 2 ? 2.5 : 0.7;
       let why = prefIdx === 0 ? '偏爱' : (prefIdx === 1 ? '副修' : '补位');
       if (style === 'follow') {
         if (hero.id === 'deepseek') {
@@ -337,7 +413,7 @@
         if (arch === ai.mainArch) continue;
         const n = crowd[arch] || 0;
         const prefIdx = prefs.indexOf(arch);
-        let score = prefIdx === 0 ? 2.6 : prefIdx === 1 ? 2.2 : 0.6;
+        let score = prefIdx === 0 ? 2.6 : prefIdx === 1 ? 2.2 : prefIdx >= 2 ? 1.9 : 0.6;
         if (hotArch && counters.indexOf(arch) >= 0) score += 1.3;
         if (run.players[0].mainArch === arch) score -= 1.4;
         score -= n * 0.7;
@@ -379,6 +455,17 @@
     return { ok: true, arch: archId, aiPicks, done: draft.done };
   }
 
+  // 开市前可自由试配。确认开市后，改副修使用第七轮的独立次数。
+  function pickStartingSecond(id) {
+    if(!run || C.legacy || run.phase!=='draftDone' || !run.opened.includes(id))return false;
+    const p=run.players[0];
+    if(id===p.mainArch)return false;
+    p.secondArch=id;
+    p.archPrefs=[p.mainArch,id];
+    saveRun();
+    return true;
+  }
+
   function finishDraft() {
     if (!run || run.phase !== 'draftDone') return false;
     beginRound(1);
@@ -390,7 +477,7 @@
   /** 当前轮次开放的牌池（已解锁 + 共用牌池里还有余量） */
   function cardPool() {
     if (!run) return [];
-    return D.CARDS.filter((c) => isOpenedArch(c.arch) && c.unlock <= run.round && poolLeft(c.id) > 0);
+    return D.CARDS.filter((c) => isOpenedArch(c.arch) && inRotation(c) && c.unlock <= run.round && poolLeft(c.id) > 0);
   }
   function playerOpts(p) {
     const prefs = (p.archPrefs && p.archPrefs.length) ? p.archPrefs : (p.mainArch ? [p.mainArch] : []);
@@ -426,23 +513,146 @@
     return Math.max(1, w);
   }
 
+  function gradeWeights(candidates) {
+    const rates = D.ratesAt(run.round);
+    const available = new Set(candidates.map(c=>c.grade));
+    const total = D.GRADES.reduce((n,g)=>n+(available.has(g)?rates[g]:0),0);
+    return Object.fromEntries(D.GRADES.map(g=>[g,available.has(g)&&total?rates[g]*100/total:0]));
+  }
+  function drawOdds(p=run.players[0]) {
+    return gradeWeights(cardPool().filter(c=>(p.cards[c.id]||0)<D.MAX_STAR));
+  }
+  function chooseGrade(pool) {
+    const weights=gradeWeights(pool);
+    let ticket=runRand()*100, last;
+    for (const grade of D.GRADES) {
+      if (!weights[grade]) continue;
+      last=grade;
+      ticket-=weights[grade];
+      if(ticket<0) return grade;
+    }
+    return last;
+  }
+
+  // 摊货从共享池预扣。最后一份可能就在自己手边。
+  function onStall(id) {
+    const item = run?.shop?.items.find(it => !it.sold && it.id === id);
+    return item ? { price: shopItemPrice(item), id } : null;
+  }
+  function lampBlock(p) {
+    if(!run || C.legacy || !p?.alive || (p.isPlayer&&run.phase!=='shop'))return '夜市中可许愿';
+    if(p.isPlayer&&run.drawOffer)return '先选完翻出的牌';
+    if(p.wished)return '本局已用过星灯';
+    if(run.round<LAMP.start)return '第 10 轮开放';
+    return '';
+  }
+  function wishCheck(arch,p=run?.players[0]) {
+    const cost=LAMP.cost;
+    const no=why=>({ok:false,why,cost});
+    const block=lampBlock(p);
+    if(block)return no(block);
+    if(!arch||![p.mainArch,p.secondArch].includes(arch))return no('仅限主修或副修');
+    const card=finaleOf(arch);
+    if(!card||p.cards[card.id])return no('仅可许愿未学会的终极技能');
+    if((E.archCounts(p)[arch]||0)<3)return no('需先学会本系 3 种技能');
+    if(!poolLeft(card.id)){
+      const stall=p.isPlayer && onStall(card.id);
+      return no(stall?'摊位有货 · '+stall.price+' 金':'共享池暂无余量');
+    }
+    if(p.gold<cost)return no('需要 '+cost+' 金');
+    return {ok:true,cost,card};
+  }
+  function grantWish(arch,p){
+    const chk=wishCheck(arch,p);
+    if(!chk.ok)return chk;
+    reserveCopies([chk.card.id]);
+    p.gold-=chk.cost;
+    p.wished=chk.card.id;
+    const res=applyCard(p,chk.card.id,'wish');
+    if(p.isPlayer)saveRun();
+    return {...res,ok:true,cost:chk.cost};
+  }
+  function wish(arch){return grantWish(arch,run?.players[0]);}
+
+  function rollableCards(loadout, highOnly) {
+    return cardPool().filter(c => (!highOnly || isHigh(c)) && (loadout.cards[c.id] || 0) < D.MAX_STAR);
+  }
   /** 按权重从当前牌池抽 count 张不重复的牌；reserve=true 时占用共用牌池份数 */
   function rollOffers(loadout, count, opts, reserve) {
-    const all = cardPool();
-    const pool = all.filter((c) => (loadout.cards[c.id] || 0) < D.MAX_STAR);
+    const pool = rollableCards(loadout, opts?.highOnly);
     const chosen = [];
     for (let n = 0; n < count && pool.length; n++) {
-      const weights = pool.map((c) => cardWeight(c, loadout, opts));
+      const grade=C.legacy?null:chooseGrade(pool);
+      const choices=grade?pool.filter(c=>c.grade===grade):pool;
+      const weights=choices.map(c=>cardWeight(c,loadout,opts));
       const total = weights.reduce((s, w) => s + w, 0);
-      let r = runRand() * total, pick = pool.length - 1;
-      for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { pick = i; break; } }
-      chosen.push(pool[pick].id);
-      pool.splice(pick, 1);
+      let r = runRand() * total, pick = choices.length - 1;
+      for (let i = 0; i < choices.length; i++) { r -= weights[i]; if (r <= 0) { pick = i; break; } }
+      chosen.push(choices[pick].id);
+      pool.splice(pool.indexOf(choices[pick]), 1);
     }
     if (reserve && chosen.length) reserveCopies(chosen);
     return chosen;
   }
   function generateOffers(loadout, count, opts) { return rollOffers(loadout, count, opts, true); }
+
+  // 命运祈愿共用星灯次数，保留普通翻牌的档位相对权重，不占用普通抽数。
+  function fateCheck(p=run?.players[0]) {
+    const {cost, fateEnd, offer} = LAMP;
+    const block = lampBlock(p);
+    if (block) return {ok:false, why:block, cost};
+    if (run.round > fateEnd) return {ok:false, why:'第 12 轮已结束', cost};
+    const available = rollableCards(p,true).length;
+    const why = available < offer ? '可抽高阶不足 3 种' : p.gold < cost ? '需要 '+cost+' 金' : '';
+    return {ok:!why, why, cost, available};
+  }
+  function openFate(p, opts) {
+    const check = fateCheck(p);
+    if (!check.ok) return check;
+    const offer = rollOffers(p,LAMP.offer,{...opts, highOnly:true},true);
+    p.gold -= check.cost;
+    p.wished = 'fate';
+    return {ok:true, offer, cost:check.cost};
+  }
+  function beginFate() {
+    const p = run?.players[0];
+    const res = openFate(p,p && playerOpts(p));
+    if (!res.ok) return res;
+    // 沿用待选牌锁定所有交易和进场。刷新页面保留牌面、勾选和已付费用。
+    run.drawOffer = res.offer;
+    run.fateSelection = [];
+    run.notice = null;
+    saveRun();
+    return res;
+  }
+  function fatePending() {
+    return run?.phase === 'shop' && !!run.drawOffer && Array.isArray(run.fateSelection);
+  }
+  function toggleFate(id) {
+    if (!fatePending() || !run.drawOffer.includes(id)) return {ok:false,why:'请选择本次祈愿的技能'};
+    const selected = run.fateSelection, i = selected.indexOf(id);
+    if (i >= 0) selected.splice(i,1);
+    else if (selected.length < LAMP.take) selected.push(id);
+    else return {ok:false,why:'已选两张，先取消一张再换'};
+    saveRun();
+    return {ok:true};
+  }
+  function settleFate(p, offer, selected) {
+    releaseCopies(offer.filter(id => !selected.includes(id)));
+    p.fateCards = selected.slice();
+    return selected.map(id => applyCard(p,id,'fate'));
+  }
+  function claimFate() {
+    if (!fatePending()) return {ok:false,why:'当前没有待选祈愿'};
+    const {drawOffer:offer, fateSelection:ids} = run, p = run.players[0];
+    if (ids.length !== LAMP.take || new Set(ids).size !== LAMP.take ||
+        ids.some(id => !offer.includes(id) || (p.cards[id]||0) >= D.MAX_STAR))
+      return {ok:false,why:'请选择两张不同技能'};
+    const picks = settleFate(p,offer,ids);
+    run.drawOffer = run.fateSelection = null;
+    saveRun();
+    return {ok:true, picks};
+  }
 
   function drawCostNow(p) { return E.drawCost(loadoutOf(p), run.drawsUsed || 0); }
   function freeDrawsAvailable(p) { return Math.max(0, E.computeMeta(loadoutOf(p)).freeDraws); }
@@ -450,9 +660,13 @@
     if (!run || run.phase !== 'shop' || run.drawOffer) return { ok: false, why: '当前不能抽卡' };
     if (run.drawsUsed >= C.maxDraws) return { ok: false, why: '本轮抽卡次数已用完' };
     const open = cardPool();
-    if (!open.length) return { ok: false, why: '本轮已开放牌池被抽空，下轮解锁新卡后恢复' };
+    if (!open.length) {
+      const next = D.UNLOCK_SCHEDULE.find(r => r > run.round && r <= C.maxRounds);
+      return { ok: false, noCards: true, why: run.round === C.maxRounds ? '决赛牌池已空' :
+        (next ? '牌池暂空，第 ' + next + ' 轮解锁新牌' : '共享牌池暂空') };
+    }
     const rollable = open.some((c) => (run.players[0].cards[c.id] || 0) < D.MAX_STAR);
-    if (!rollable) return { ok: false, why: '牌池余牌都已满星，换流派或等新卡解锁' };
+    if (!rollable) return { ok: false, noCards: true, why: '牌池余牌均已满星' };
     const p = run.players[0];
     const cost = drawCostNow(p);
     const freeLeft = Math.max(0, freeDrawsAvailable(p) - (run.freeDrawsUsed || 0));
@@ -478,14 +692,14 @@
 
   function applyCard(p, cardId, source) {
     const card = D.CARD_BY_ID[cardId];
-    if (!card) return null;
+    if (!card || (p.cards[cardId]||0)>=D.MAX_STAR) return null;
     const beforeCount = E.archCounts(loadoutOf(p))[card.arch] || 0;
     const beforeTier = tierFor(card.arch, beforeCount);
     const beforeOv = E.overflowFor(loadoutOf(p), card.arch);
     const oldStar = p.cards[cardId] || 0;
     const star = Math.min(D.MAX_STAR, oldStar + 1);
     p.cards[cardId] = star;
-    if (run.stats) {
+    if (run.stats && p.isPlayer) {
       run.stats.cardsPicked++;
       run.stats.maxStar = Math.max(run.stats.maxStar, star);
       if (source === 'shop') run.stats.shopBuys++;
@@ -505,6 +719,7 @@
   }
 
   function pickOffer(cardId) {
+    if (fatePending()) return {ok:false, why:'命运祈愿需要选择两张'};
     if (!run || run.phase !== 'shop' || !run.drawOffer) return { ok: false, why: '没有待选的技能牌' };
     if (!run.drawOffer.includes(cardId)) return { ok: false, why: '这张牌不在本次抽卡里' };
     const p = run.players[0];
@@ -543,6 +758,7 @@
     return shopPrice(c, p || run.players[0]);
   }
   function canRefreshShop() {
+    if (run?.drawOffer) return {ok:false,why:'先选完翻出的牌'};
     if (!run || run.phase !== 'shop') return { ok: false, why: '当前不能刷新' };
     if (run.shop && run.shop.locked) return { ok: false, why: '摊货已锁货，先解锁再刷新', cost: C.shopRefreshCost };
     const p = run.players[0];
@@ -565,6 +781,7 @@
     return { ok: true, cost: chk.cost, shop: run.shop };
   }
   function canBuyShopItem(index) {
+    if (run?.drawOffer) return {ok:false,why:'先选完翻出的牌'};
     if (!run || run.phase !== 'shop' || !run.shop) return { ok: false, why: '商店还没开张' };
     const item = run.shop.items[index];
     if (!item || item.sold) return { ok: false, why: '这件货已经卖掉了' };
@@ -618,8 +835,12 @@
       loseMaxed = before.maxed && !after.maxed;
       ovDrop = after.ov < before.ov;
     }
-    const needsConfirm = tierDrop || loseMaxed || ovDrop;
+    const pair = comboOf(p);
+    const loseCombo = !!(pair && pair.ready && ((arch === pair.main && pair.m === D.COMBO.mainNeed)
+      || (arch === pair.second && pair.s === D.COMBO.secondNeed)));
+    const needsConfirm = tierDrop || loseMaxed || ovDrop || loseCombo;
     const consequences = [];
+    if (loseCombo) consequences.push('合招将停用，补回所需种数后恢复');
     if (arch !== 'neutral' && before && after) {
       if (tierDrop || loseMaxed) consequences.push(archName + '将从 ' + before.count + '/' + before.need + ' 降至 ' + after.count + '/' + after.need);
       if (tierDrop) consequences.push('羁绊从 ' + before.tier + ' 阶降至 ' + after.tier + ' 阶');
@@ -630,7 +851,7 @@
       + (consequences.length ? consequences.join('，') + '。' : '');
     return {
       ok: true, cardId, name: c.name, arch, archName, star, rarity: c.rarity,
-      refund, poolReturn, before, after, tierDrop, loseMaxed, ovDrop, needsConfirm, summaryText,
+      refund, poolReturn, before, after, tierDrop, loseMaxed, ovDrop, loseCombo, needsConfirm, summaryText,
     };
   }
   function sellCard(cardId) {
@@ -646,15 +867,16 @@
   }
 
   /* ---------------- 满阶升档（3★→4★→5★，每次 +1 层溢出） ---------------- */
-  /** 升档材料：从共用牌池取 1 张同系牌（不进手牌、不占槽位）；优先余量最多的同系牌 */
+  /** 自动选材不动最后一份 SSR / UR。旧赛制保持原行为。 */
   function promoteMaterial(arch, preferId) {
     let best = null, bestLeft = 0;
     D.CARDS.forEach((c) => {
       if (c.arch !== arch) return;
       const l = poolLeft(c.id);
+      if (!C.legacy && l === 1 && isHigh(c)) return;
       if (l > bestLeft) { bestLeft = l; best = c; }
+      if (preferId === c.id && l > 0 && l === bestLeft) best = c;
     });
-    if (preferId && bestLeft > 0 && poolLeft(preferId) === bestLeft) best = D.CARD_BY_ID[preferId];
     return best;
   }
   function canPromoteCard(cardId) {
@@ -674,7 +896,8 @@
     if (star >= starMax) return { ok: false, why: '这张牌已到 ' + starMax + '★ 上限', cost };
     if (ovf.ov >= ovf.cap) return { ok: false, why: '溢出已到 ' + ovf.cap + ' 层上限', cost };
     const mat = promoteMaterial(c.arch, cardId);
-    if (!mat) return { ok: false, why: '牌池里没有同系牌当材料', cost };
+    if (!mat) return { ok: false, why: !C.legacy && poolArchLeft(c.arch) ?
+      '仅剩高阶牌最后一份，已保护' : '牌池里没有同系牌当材料', cost };
     const materialLeft = poolLeft(mat.id);
     if (p.gold < cost) return { ok: false, why: '金币不足（需要 ' + cost + '）', cost, material: mat, materialLeft };
     return { ok: true, cost, star, starMax, material: mat, materialLeft, ovf };
@@ -726,6 +949,7 @@
   function canLockShop() {
     if (!run || run.phase !== 'shop' || !run.shop) return { ok: false, why: '商店还没开张' };
     if (run.drawOffer) return { ok: false, why: '先选完抽到的牌' };
+    if (run.round >= C.maxRounds && !run.shop.locked) return { ok: false, why: '最后一轮无需锁货' };
     return { ok: true, locked: !!run.shop.locked };
   }
   /** 锁货 / 解锁：锁住的未售出货留在摊位上，下一轮继续卖 */
@@ -736,7 +960,62 @@
     saveRun();
     return { ok: true, locked: run.shop.locked };
   }
+  function secondRivals(arch) {
+    return run ? run.players.filter(p => p.alive && p.secondArch === arch) : [];
+  }
+
+  function comboOf(p, main = p.mainArch, second = p.secondArch) {
+    return C.legacy?null:E.comboFor(p, main, second, run.round);
+  }
+
+  function canSwitchSecondArch() {
+    if(C.legacy)return {ok:false, why:'旧赛制不开放改副修'};
+    if(run?.drawOffer)return {ok:false, why:'先选完翻出的牌'};
+    if (!run || run.phase !== 'shop') return {ok:false, why:'只能在夜市调整副修'};
+    if (run.players[0].secondSwitched) return {ok:false, why:'本局已改过副修'};
+    if (run.round < D.COMBO.round) return {ok:false, why:'第 ' + D.COMBO.round + ' 轮开放改副修'};
+    return {ok:true};
+  }
+
+  function assignSecond(p, id) {
+    const from = p.secondArch;
+    p.secondArch = id;
+    p.archPrefs = [p.mainArch, id];
+    p.secondSwitched = true;
+    return {ok:true, from, to:id};
+  }
+
+  function switchSecondArch(id) {
+    const chk = canSwitchSecondArch();
+    if (!chk.ok) return chk;
+    const p = run.players[0];
+    if (!run.opened.includes(id) || id === 'neutral') return {ok:false, why:'本局没有开放该流派'};
+    if (id === p.mainArch || id === p.secondArch) return {ok:false, why:'请选择其他流派'};
+    const result = assignSecond(p, id);
+    saveRun();
+    return result;
+  }
+
+  // 每种已持有技能只计一次。相同种数优先保留原副修，再按未持有且有货的种类排序。
+  function secondOptions(p) {
+    const counts = E.archCounts(p);
+    return run.opened.filter(id => id !== p.mainArch).map(id => {
+      const available = D.CARDS.filter(c => c.arch === id && c.unlock <= run.round && !p.cards[c.id] && poolLeft(c.id) > 0);
+      return { id, n:counts[id] || 0, available };
+    }).sort((a,b) => b.n - a.n || Number(b.id === p.secondArch) - Number(a.id === p.secondArch)
+      || b.available.length - a.available.length);
+  }
+
+  function preferredSecond(p) {
+    if (C.legacy || p.secondSwitched || run.round < D.COMBO.round) return null;
+    const counts = E.archCounts(p);
+    if (!(counts[p.mainArch] >= D.COMBO.mainNeed)) return null;
+    const best = secondOptions(p)[0];
+    return best && best.n >= D.COMBO.secondNeed && best.n > (counts[p.secondArch] || 0) ? best.id : null;
+  }
+
   function canSwitchMainArch() {
+    if(run?.drawOffer)return {ok:false, why:'先选完翻出的牌'};
     if (!run || run.phase !== 'shop') return { ok: false, why: '只能在夜市商店转主修' };
     const P = run.players[0];
     if (P.mainSwitched) return { ok: false, why: '本局已经免费转过一次主修' };
@@ -848,8 +1127,80 @@
     return out;
   }
 
+  function trialWave(round=run.round) {
+    if(C.legacy)return E.makeMobWave(round);
+    return G.TRIALS.matchWave(E,round,run.trials[round].guest);
+  }
+  function trialHint(round) {
+    const wave=trialWave(round);
+    const rule={3:'429 反伤 25%，优先补回复',6:'12 秒前清随从，少挨裁切',9:'429 反伤 25%，回声机半血加速',12:'两次计费，大招破盾翻倍'}[round];
+    return wave.map(m=>m.name).join(' · ')+'。'+rule;
+  }
+  function trialSetup(p,seed) {
+    return {seed,mode:'pve',round:run.round,trial:!C.legacy,left:[heroSpec(p,'left')],right:trialWave()};
+  }
+  // 所有席位先按同一批怪物结算，再按席位轮流领第一、第二、第三张牌。
+  function settleTrials(playerResult) {
+    const round=run.round, plan=run.trials[round];
+    const seats=[];
+    for(const p of run.players){
+      if(!p.alive || (p.isPlayer && !playerResult))continue;
+      if(!p.isPlayer)incomeAI(p);
+      const res=p.isPlayer?playerResult:E.simulateBattle(trialSetup(p,newBattleSeed()));
+      const score=res.trial;
+      const chest=score.clear && score.chance>0 ? plan.box : null;
+      const count=score.fixed+(chest==='card'?1:0);
+      const drops={cards:[],gold:chest==='gold'?2:0,treasures:[],chest,fallback:0};
+      const receipt={win:res.playerWon,gold:score.guaranteed,duration:res.duration,damage:res.left.damage,
+        drops,score,round};
+      p.lastTrial=receipt;
+      seats.push({p,count,receipt});
+    }
+    for(let i=0;i<3;i++)for(const {p,count,receipt} of seats){
+      if(i>=count) continue;
+      const opts=p.isPlayer?playerOpts(p):{forAI:true,prefArchs:p.archPrefs,rivalCrowd:rivalCrowdFor(p)};
+      const [id]=rollOffers(p,1,opts,true);
+      if(!id){ receipt.drops.gold+=2;receipt.drops.fallback++;continue; }
+      const got=applyCard(p,id,'drop');
+      receipt.drops.cards.push({id,name:got.card.name,arch:got.card.arch,rarity:got.card.rarity,grade:got.card.grade,star:got.star,upgraded:got.upgraded});
+    }
+    for(const {p,receipt:r} of seats){
+      const total=r.gold+r.drops.gold;
+      p.gold+=total;
+      if(p.isPlayer){
+        run.lastPve=r;
+        run.stats[r.win?'pveWins':'pveLosses']++;
+        run.stats.goldEarned+=total;
+        run.stats.dropCards+=r.drops.cards.length;
+        run.stats.dropGold+=total;
+        run.trialLog ||= {};
+        run.trialLog[round]=r;
+        if(r.score.clear)run.treasureOffer=generateTreasureChoices(p,3+E.computeMeta(p).extraTreasure,{prefArchs:p.archPrefs});
+      }else if(r.score.clear)pickAITreasure(p);
+    }
+    run.settledRound=round;
+    if(!playerResult)return;
+    const r=run.lastPve;
+    run.phase=run.treasureOffer?.length?'treasure':'shop';
+    run.notice={type:r.score.clear?'good':'warn',text:'怪物剩余 '+hpLabel(r.score)+' · 获得 '+(r.gold+r.drops.gold)+' 金，'+r.drops.cards.length+' 张技能'};
+    ensureShop();
+    saveRun();
+    return run.phase;
+  }
+  function hpLabel(score) {
+    return score.ratio>0 && score.ratio<.001 ? '<0.1%' : (Math.ceil(score.ratio*1000)/10)+'%';
+  }
+  function incomeAI(ai) {
+    if(run.round<=1)return;
+    ai.gold+=(C.roundStipend||0)+E.interestFor(ai.gold,ai)+E.computeMeta(ai).goldFlat;
+  }
+
   function finishPve(result) {
     if (!run || run.phase !== 'pve') return run ? run.phase : null;
+    if (!C.legacy) {
+      if (!result?.trial || result.trial.round!==run.round || result.trial.seed!==run.pveSeed || run.settledRound===run.round) return run.phase;
+      return settleTrials(result);
+    }
     const p = run.players[0];
     const win = !!(result && result.playerWon);
     // 小怪掉落先结算（爆卡可能升星/触发溢出，后面的构建与宝物判定都用新状态）
@@ -888,11 +1239,15 @@
     const tr = D.TREASURE_BY_ID[id];
     const p = run.players[0];
     p.treasures.push(id);
+    if(run.trialLog?.[run.round]){
+      run.trialLog[run.round].treasure=id;
+      run.stats.dropTreasures++;
+    }
     run.treasureOffer = null;
     refreshLobbyHp(p);
     run.phase = 'shop';
     ensureShop();
-    run.notice = { type: 'good', text: `收下宝物「${tr.name}」。` + (run.lastPve && run.lastPve.win ? '试炼胜利 +' + (run.lastPve.gold || 0) + ' 金币。' : '') };
+    run.notice = { type: 'good', text: `收下宝物「${tr.name}」。` + (C.legacy && run.lastPve && run.lastPve.win ? '试炼胜利 +' + (run.lastPve.gold || 0) + ' 金币。' : '') };
     saveRun();
     return { ok: true, treasure: tr };
   }
@@ -938,7 +1293,8 @@
       }
       // 羁绊门槛（3 / 4 / 8）：差一张就起势时最想拿
       const nextNeed = sgDef.steps.find((st) => n < st.need);
-      if (nextNeed && n + 1 >= nextNeed.need) {
+      // 旧局沿用 v52 对重复牌的评分，保持续玩时电脑选牌与共用库存一致。
+      if (nextNeed && (C.legacy || !old) && n + 1 >= nextNeed.need) {
         // 满阶追加条件：8 张里至少 5 张 3★。3★ 还差得多时，第 8 张不加那么多分，避免盲目追 8 张
         if (nextNeed.need >= fullNeed && three < starNeed) score += 0.8 + three * 0.4;
         else score += 2.5;
@@ -991,6 +1347,24 @@
     return Math.max(0, Math.round(target));
   }
 
+  function aiLamp(ai, opts, reserve) {
+    if (C.legacy || ai.wished || run.round < LAMP.start || ai.gold < reserve + LAMP.cost) return;
+    const target = [ai.mainArch,ai.secondArch].find(id => wishCheck(id,ai).ok);
+    // 主修接近集齐时先拿确定的终极位。其余局面用祈愿补两张，不能祈愿时再看定向。
+    if (target === ai.mainArch && E.archCounts(ai)[target] >= 6) {
+      grantWish(target,ai);
+      return;
+    }
+    const res = openFate(ai,opts);
+    if (!res.ok) {
+      if (target) grantWish(target,ai);
+      return;
+    }
+    const first = aiPickOffer(ai,res.offer,opts.rivalCrowd);
+    const second = aiPickOffer(ai,res.offer.filter(id => id !== first),opts.rivalCrowd);
+    settleFate(ai,res.offer,[first,second]);
+  }
+
   function aiShop(ai) {
     const rivalCrowd = rivalCrowdFor(ai);
     const opts = { prefArchs: ai.archPrefs, forAI: true, rivalCrowd };
@@ -999,14 +1373,12 @@
     for (let d = 0; d < C.maxDraws; d++) {
       const cost = E.drawCost(ai, d);
       const freeLeft = Math.max(0, E.computeMeta(ai).freeDraws - (ai.freeDrawsUsed || 0));
-      if (freeLeft > 0) ai.freeDrawsUsed = (ai.freeDrawsUsed || 0) + 1;
-      else {
-        if (ai.gold < cost || ai.gold - cost < reserve) break;
-        ai.gold -= cost;
-      }
+      if (!freeLeft && (ai.gold < cost || ai.gold - cost < reserve)) break;
       const count = C.pickCount + E.computeMeta(ai).extraOffer;
       const offer = rollOffers(ai, count, opts, true);
       if (!offer.length) break;
+      if (freeLeft > 0) ai.freeDrawsUsed = (ai.freeDrawsUsed || 0) + 1;
+      else ai.gold -= cost;
       const pick = aiPickOffer(ai, offer, rivalCrowd);
       releaseCopies(offer.filter((id) => id !== pick));
       applyCard(ai, pick, 'draw');
@@ -1034,24 +1406,32 @@
         }
       }
     }
-    // 3) 满阶后升档：只用超过存款目标的余钱，每轮最多 2 次
+    // 3) 定向许愿和命运祈愿共用一次星灯，花费后再判断能否升档。
+    aiLamp(ai,opts,reserve);
+    // 4) 满阶后升档：只用超过存款目标的余钱，每轮最多 2 次
     if (aiPromoteOnce(ai)) aiPromoteOnce(ai);
   }
 
   function progressAI() {
     const pveRound = isPveRound(run.round);
-    for (const ai of run.players) {
-      if (ai.isPlayer || !ai.alive) continue;
+    if(pveRound && !C.legacy && run.settledRound!==run.round)settleTrials(null);
+    const buyers = run.players.filter(p => !p.isPlayer && p.alive);
+    // 主角操作和试炼发奖顺序不变。采购从上次首位的下一个存活席位开始。
+    if (!C.legacy && buyers.length) {
+      // 每局独立决定起始席位，避免每次 SSR 开放都由同一号先买，不推进翻牌随机数。
+      const next = run.firstBuyer == null
+        ? Math.floor(E.makeRng(run.seed ^ 0x1ae487cf)() * buyers.length)
+        : buyers.findIndex(p => p.id > run.firstBuyer);
+      if (next > 0) buyers.push(...buyers.splice(0,next));
+      run.firstBuyer = buyers[0].id;
+    }
+    for (const ai of buyers) {
       // 免费抽卡次数每轮重置（和玩家一致）
       ai.freeDrawsUsed = 0;
       // 1) 回合开始收入：第 1 轮和玩家一样只有开局 10 金，不发补贴/利息/额外金币
-      if (run.round > 1) {
-        const metaNow = E.computeMeta(ai);
-        const interest = E.interestFor(ai.gold, ai);
-        ai.gold += (C.roundStipend || 0) + interest + metaNow.goldFlat;
-      }
+      if(!pveRound || C.legacy)incomeAI(ai);
       // 2) 只有试炼轮才有 PvE：用上一轮成型阵容挑战
-      if (pveRound) {
+      if (pveRound && C.legacy) {
         const pve = E.simulateBattle({
           seed: newBattleSeed(), mode: 'pve', round: run.round,
           left: [heroSpec(ai, 'left')], right: E.makeMobWave(run.round),
@@ -1066,17 +1446,51 @@
       }
       // 3) 抽卡 / 逛摊补强
       aiShop(ai);
+      const newSecond = preferredSecond(ai);
+      if (newSecond) assignSecond(ai, newSecond);
     }
   }
 
   /* ---------------- 配对 ---------------- */
-  function makePairs() {
-    const alive = run.players.filter((p) => p.alive).map((p) => p.id);
-    const order = shuffleRun(alive);
+  function rememberMatches(round, pairs, bye) {
+    if (C.legacy) return;
+    const opponents = {};
+    for (const {a, b} of pairs) { opponents[a] = b; opponents[b] = a; }
+    run.lastMatches = { round, opponents, bye };
+  }
+
+  function scheduleMatches() {
+    const order = shuffleRun(run.players.filter(p => p.alive).map(p => p.id));
+    const prev = run.lastMatches?.round === run.round - 1 ? run.lastMatches : null;
+    const last = prev?.opponents || {};
     let bye = null;
-    if (order.length % 2 === 1) bye = order.pop();
+    if (order.length % 2 === 1) {
+      if (C.legacy) bye = order.pop();
+      else {
+        // 同等条件取洗牌后的第一位，不额外消耗存档随机数。
+        const fewest = Math.min(...order.map(id => run.players[id].byes));
+        let pool = order.filter(id => run.players[id].byes === fewest);
+        if (pool.length > 1) pool = pool.filter(id => id !== prev?.bye);
+        // 三人局让上轮交手的两人之一轮空，尽量避免剩下两人再战。
+        bye = (order.length === 3 ? pool.find(id => order.includes(last[id])) : null) ?? pool[0];
+        order.splice(order.indexOf(bye), 1);
+      }
+    }
+    if (!C.legacy && order.length >= 4) {
+      for (let i = 0; i < order.length; i += 2) {
+        if (last[order[i]] !== order[i + 1]) continue;
+        // 两人上轮互为唯一对手，和另一桌交换一人后两桌都不会重赛。
+        const j = (i + 2) % order.length;
+        [order[i + 1], order[j]] = [order[j], order[i + 1]];
+      }
+    }
     const pairs = [];
     for (let i = 0; i < order.length; i += 2) pairs.push({ a: order[i], b: order[i + 1], seed: newBattleSeed(), winner: null, result: null });
+    return { pairs, bye };
+  }
+
+  function makePairs() {
+    const {pairs, bye} = scheduleMatches();
     run.pairs = pairs; run.bye = bye; run.pvpSeed = 0;
     const pp = pairs.find((p) => p.a === 0 || p.b === 0);
     if (pp) run.pvpSeed = pp.seed;
@@ -1134,7 +1548,7 @@
     });
   }
 
-  function packSideStats(s) {
+  function packSideStats(s, p) {
     if (!s) return { damage: 0, damageRaw: 0, healing: 0, shielding: 0, breakdown: null, breakdownRaw: null };
     return {
       damage: s.damage || 0,
@@ -1143,13 +1557,17 @@
       shielding: s.shielding || 0,
       breakdown: s.breakdown || null,
       breakdownRaw: s.breakdownRaw || null,
+      firstUltAt: s.firstUltAt,
+      combo: s.combo || null,
+      // 出局后对手仍会换牌，未凑齐的主副修按当时的构筑展示。
+      comboNeed: !s.combo && !C.legacy && run.round >= D.COMBO.round ? comboOf(p) : null,
     };
   }
 
   function buildPairResult(pair, res, leftId, rightId) {
     if (!res) return null;
-    const leftPack = packSideStats(res.left);
-    const rightPack = packSideStats(res.right);
+    const leftPack = packSideStats(res.left, run.players[leftId]);
+    const rightPack = packSideStats(res.right, run.players[rightId]);
     const byPlayer = {};
     byPlayer[leftId] = leftPack;
     byPlayer[rightId] = rightPack;
@@ -1247,6 +1665,7 @@
         if (playerWonFinal) { run.stats.pvpWins++; } else { run.stats.pvpLosses++; }
       }
     });
+    if (run.bye != null && !playerBye) run.players[run.bye].byes++;
     if (playerBye) { P.byes++; run.stats.byes++; playerWonFinal = null; }
     if (!P.alive) { P.alive = false; if (P.eliminatedRound === 0) P.eliminatedRound = round; }
 
@@ -1255,12 +1674,14 @@
       round, pairs: run.pairs || [], bye: run.bye, playerBye, playerPairIndex, playerWon: playerWonFinal,
       log, hpBefore: hpBeforeAll, playerHpBefore: hpBeforeAll[0], playerHpAfter: P.hp, playerHpLoss,
     };
+    rememberMatches(round, run.pairs || [], run.bye);
 
     // 排名与结束判定：分清「玩家离场」与「赛事完赛」
     const aliveCount = run.players.filter((p) => p.alive).length;
     const endedNow = aliveCount <= 1 || round >= C.maxRounds;
     run.tournamentOver = endedNow || !P.alive;
     run.tournamentFinished = endedNow;
+    if (run.tournamentOver) releaseLockedStock();
     const ranking = sortPlayers();
     run.ranking = ranking.map((p) => p.id);
     P.rank = ranking.findIndex((p) => p.id === 0) + 1;
@@ -1305,17 +1726,13 @@
       return { round: curRound, pairs: [], bye: null, finished: true };
     }
     const nextRound = curRound + 1;
-    const pairs = [];
-    let bye = null;
+    let pairs, bye;
     const log = [];
     try {
-      run.round = nextRound;
+      prepareRound(nextRound);
       progressAI();
-      const aliveIds = run.players.filter((p) => p.alive).map((p) => p.id);
-      const order = shuffleRun(aliveIds);
-      if (order.length % 2 === 1) bye = order.pop();
-      for (let i = 0; i < order.length; i += 2) {
-        const pair = { a: order[i], b: order[i + 1], seed: newBattleSeed(), winner: null, result: null };
+      ({pairs, bye} = scheduleMatches());
+      for (const pair of pairs) {
         const A = run.players[pair.a], B = run.players[pair.b];
         const sim = E.simulateBattle({
           seed: pair.seed, mode: 'pvp', round: nextRound,
@@ -1331,9 +1748,9 @@
         if (sA) { A.damage += sA.damage; A.healing += sA.healing; }
         if (sB) { B.damage += sB.damage; B.healing += sB.healing; }
         applyLoss(loser, log, nextRound);
-        pairs.push(pair);
       }
       if (bye != null && run.players[bye]) run.players[bye].byes++;
+      rememberMatches(nextRound, pairs, bye);
       run.simRound = nextRound;
       const aliveAfter = run.players.filter((p) => p.alive).length;
       const ranking = sortPlayers();
@@ -1362,7 +1779,7 @@
 
   /* ---------------- 下一轮 ---------------- */
   function beginRound(round) {
-    run.round = round;
+    prepareRound(round);
     const P = run.players[0];
     const stipend = round === 1 ? 0 : (C.roundStipend || 0);
     const interest = round === 1 ? 0 : E.interestFor(P.gold, loadoutOf(P));
@@ -1384,7 +1801,7 @@
         9: '第 9 轮：试炼！429 高反伤（连击/普攻越猛越疼）、套壳假货高护甲、注入纸人连击、算力小贩灼烧、过载小鬼护甲回血。',
         12: '第 12 轮：最终试炼！429 高反伤、上下文爆怪临死自爆、截断反击、注入连击、过载回血、算力灼烧同场，六只小怪守关。',
       };
-      run.notice = { type: '', text: pveHints[round] || '试炼开始！' };
+      run.notice = { type: '', text: C.legacy?pveHints[round]:trialHint(round) };
     } else {
       run.phase = 'shop';
       run.notice = round === 1
@@ -1392,6 +1809,9 @@
         : { type: '', text: `第 ${round} 轮没有试炼，先逛夜市补强，再去擂台。` };
       ensureShop();
       if (round === 5) run.notice = { type: 'good', text: '第 5 轮：夜市开张！本轮起可免费转一次主修（商店「流派」页），也可卖牌、锁货。' };
+      if(!C.legacy && isPveRound(round+1) && round!==5)run.notice={type:'warn',text:'下轮 · '+trialHint(round+1)};
+      else if(!C.legacy && round===7)run.notice={type:'good',text:'合招开放 · 主修 4 种、副修 3 种。可免费换一次副修。'};
+    else if(!C.legacy && round===10)run.notice={type:'good',text:'UR 已解锁 · 定向许愿与命运祈愿共用一次星灯'};
       else if (round === 8) run.notice = { type: 'warn', text: '第 8 轮夜市：下轮试炼有 429 限流怪（反伤 25%，连击/普攻越猛越疼）与高护甲怪，注意留盾、回复或真伤备战。' };
     }
     saveRun();
@@ -1411,12 +1831,7 @@
   /* ---------------- 战斗 setup ---------------- */
   function getPveBattle() {
     if (!run) return null;
-    const P = run.players[0];
-    return {
-      seed: run.pveSeed, mode: 'pve', round: run.round,
-      left: [heroSpec(P, 'left', { player: true })],
-      right: E.makeMobWave(run.round),
-    };
+    return trialSetup(run.players[0],run.pveSeed);
   }
   function getPvpBattle() {
     if (!run) return null;
@@ -1443,14 +1858,17 @@
     const ids = run.ranking || sortPlayers().map((p) => p.id);
     return ids.map((id, i) => ({ rank: i + 1, player: run.players[id] }));
   }
-  function init() { loadMeta(); loadRun(); return { meta, run }; }
+  function init() { hasStorage(); loadMeta(); loadRun(); return { meta, run }; }
 
   G.GAME = {
+    LAMP, onStall, fateCheck, beginFate, toggleFate, claimFate, fatePending,
+    drawOdds, wishCheck, wish, trialWave, trialHint, hpLabel,
     init, newRun, loadMeta, saveMeta, loadRun, saveRun, clearRun,
     get run() { return run; }, get meta() { return meta; }, get storageBroken() { return storageBroken; }, get legacyRun() { return legacyRun; },
     loadoutOf, heroSpec, heroName, loadoutForPlayer: () => loadoutOf(run.players[0]),
     isPveRound, beatsOf, counterOf, poolArchLeft, poolArchCap, poolSummary, mainArchCounts, rivalsOf, rivalCrowdFor, poolLeft,
-    draftPick, finishDraft,
+    draftPick, pickStartingSecond, finishDraft,
+    activeCards, finaleOf, secondRivals, comboOf, canSwitchSecondArch, switchSecondArch, secondOptions, preferredSecond,
     attemptDraw, pickOffer, canDraw, drawCostNow, nextInterest, currentMeta, freeDrawsAvailable,
     shopItemPrice, canBuyShopItem, canRefreshShop, refreshShop, buyShopItem,
     sellCard, previewSellCard, canLockShop, lockShop, canSwitchMainArch, switchMainArch, aiReserve,

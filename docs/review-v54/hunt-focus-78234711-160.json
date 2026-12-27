@@ -1,0 +1,49 @@
+{
+  "battles": 307,
+  "sides": 326,
+  "activated": 171,
+  "missed": 155,
+  "missReasons": {
+    "neverHalfAfterDamage": {
+      "win": 0,
+      "loss": 140
+    },
+    "directToZero": {
+      "win": 1,
+      "loss": 0
+    },
+    "otherHalf": {
+      "win": 0,
+      "loss": 14
+    }
+  },
+  "otherSources": {
+    "burn": 6,
+    "thunder": 2,
+    "poison": 2,
+    "thorns": 4
+  },
+  "examples": {
+    "neverHalfAfterDamage": {
+      "round": 7,
+      "battleSeed": 843292690,
+      "hero": "grok",
+      "enemy": "qwen",
+      "lowestHpPercentAfterDamage": 54.7
+    },
+    "directToZero": {
+      "round": 8,
+      "battleSeed": 4104227928,
+      "hero": "gemini",
+      "enemy": "chatgpt",
+      "lowestHpPercentAfterDamage": 0
+    },
+    "otherHalf": {
+      "round": 13,
+      "battleSeed": 3241468391,
+      "hero": "gemini",
+      "enemy": "deepseek",
+      "lowestHpPercentAfterDamage": 48.8
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "battles": 380,
+  "sides": 402,
+  "activated": 206,
+  "missed": 196,
+  "missReasons": {
+    "attackerDown": {
+      "win": 0,
+      "loss": 1
+    },
+    "directToZero": {
+      "win": 4,
+      "loss": 0
+    },
+    "neverHalfAfterDamage": {
+      "win": 0,
+      "loss": 173
+    },
+    "changedBeforeCheck": {
+      "win": 1,
+      "loss": 0
+    },
+    "otherHalf": {
+      "win": 5,
+      "loss": 12
+    }
+  },
+  "otherSources": {
+    "thunder": 2,
+    "poison": 8,
+    "summon": 2,
+    "counter": 1,
+    "thorns": 3,
+    "burn": 1
+  },
+  "examples": {
+    "attackerDown": {
+      "round": 8,
+      "battleSeed": 1699934025,
+      "hero": "chatgpt",
+      "enemy": "claude",
+      "lowestHpPercentAfterDamage": 40.4
+    },
+    "directToZero": {
+      "round": 15,
+      "battleSeed": 4276112586,
+      "hero": "chatgpt",
+      "enemy": "deepseek",
+      "lowestHpPercentAfterDamage": 0
+    },
+    "neverHalfAfterDamage": {
+      "round": 7,
+      "battleSeed": 1053727776,
+      "hero": "deepseek",
+      "enemy": "qwen",
+      "lowestHpPercentAfterDamage": 98.4
+    },
+    "changedBeforeCheck": {
+      "round": 12,
+      "battleSeed": 778317772,
+      "hero": "deepseek",
+      "enemy": "chatgpt",
+      "lowestHpPercentAfterDamage": 0
+    },
+    "otherHalf": {
+      "round": 11,
+      "battleSeed": 3970761633,
+      "hero": "grok",
+      "enemy": "qwen",
+      "lowestHpPercentAfterDamage": 39.2
+    }
+  }
+}

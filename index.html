@@ -7,7 +7,8 @@
   <meta name="description" content="选技大乱斗：像素 2D 竖屏自动战斗自走棋。选一位 AI 拟人选手，抓技能凑流派，抢宝物，在八人淘汰赛里活到最后。">
   <title>选技大乱斗</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e3a83e'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='900' text-anchor='middle' fill='%232c211f' font-family='Microsoft YaHei,sans-serif'%3E%E7%81%AF%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=52">
+  <link rel="stylesheet" href="styles.css?v=56">
+  <link rel="stylesheet" href="styles-v53.css?v=58">
 </head>
 <body>
   <div class="desk-deco" aria-hidden="true"></div>
@@ -17,12 +18,31 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="modal-root"></div>
   </div>
-  <script src="js/data.js?v=52"></script>
-  <script src="js/engine.js?v=52"></script>
-  <script src="js/pixel-art.js?v=52"></script>
-  <script src="js/game.js?v=52"></script>
-  <script src="js/audio.js?v=52"></script>
-  <script src="js/battle-view.js?v=52"></script>
-  <script src="js/ui.js?v=52"></script>
+  <dialog id="sound-settings" aria-labelledby="sound-title">
+    <form method="dialog">
+      <h2 id="sound-title">声音设置 <span id="sound-state"></span></h2>
+      <label for="music-track">背景音乐</label>
+      <select id="music-track" autofocus></select>
+      <label for="music-volume">音乐音量 <output for="music-volume"></output></label>
+      <input id="music-volume" data-volume="musicVolume" type="range" min="0" max="100">
+      <label for="sfx-volume">游戏音效 <output for="sfx-volume"></output></label>
+      <input id="sfx-volume" data-volume="sfxVolume" type="range" min="0" max="100">
+      <div class="modal-actions">
+        <button type="button" class="btn" id="sound-mute"></button>
+        <button class="btn primary">完成</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="js/data.js?v=54"></script>
+  <script src="js/trials.js?v=53"></script>
+  <script src="js/trial-art.js?v=53"></script>
+  <script src="js/engine.js?v=54"></script>
+  <script src="js/pixel-art.js?v=56"></script>
+  <script src="js/game.js?v=58"></script>
+  <script src="assets/audio/foley.js?v=55"></script>
+  <script src="js/audio.js?v=57"></script>
+  <script src="js/battle-view.js?v=56"></script>
+  <script src="js/guide.js?v=58"></script>
+  <script src="js/ui.js?v=58"></script>
 </body>
 </html>

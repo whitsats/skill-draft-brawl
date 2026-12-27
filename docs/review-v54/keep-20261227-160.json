@@ -1,0 +1,1124 @@
+{
+  "n": 160,
+  "seed": 20261227,
+  "style": "keep",
+  "rounds": {
+    "1": {
+      "pShops": 160,
+      "draws": 480,
+      "pGold": 635,
+      "types": 374,
+      "synergies": 0,
+      "pReadyShop": 0,
+      "pChoices": 0,
+      "fights": 640,
+      "duration10": 99164,
+      "under5": 0,
+      "over20": 139,
+      "timeouts": 0,
+      "pFights": 160,
+      "gpt": 160,
+      "gptWins": 32
+    },
+    "2": {
+      "pShops": 160,
+      "draws": 323,
+      "pGold": 712,
+      "types": 557,
+      "synergies": 0,
+      "pReadyShop": 0,
+      "pChoices": 0,
+      "fights": 640,
+      "duration10": 95603,
+      "under5": 0,
+      "over20": 135,
+      "timeouts": 0,
+      "pFights": 160,
+      "gpt": 160,
+      "gptWins": 27
+    },
+    "3": {
+      "pShops": 160,
+      "draws": 800,
+      "pGold": 1823,
+      "types": 1189,
+      "synergies": 147,
+      "pReadyShop": 0,
+      "pChoices": 0,
+      "fights": 640,
+      "duration10": 83653,
+      "under5": 7,
+      "over20": 106,
+      "timeouts": 0,
+      "pFights": 160,
+      "gpt": 160,
+      "gptWins": 53
+    },
+    "4": {
+      "pShops": 160,
+      "draws": 760,
+      "pGold": 1012,
+      "types": 1601,
+      "synergies": 263,
+      "pReadyShop": 0,
+      "pChoices": 2,
+      "fights": 640,
+      "duration10": 75921,
+      "under5": 34,
+      "over20": 83,
+      "timeouts": 0,
+      "pFights": 160,
+      "gpt": 160,
+      "gptWins": 72
+    },
+    "5": {
+      "pShops": 160,
+      "draws": 469,
+      "pGold": 896,
+      "types": 1850,
+      "synergies": 326,
+      "pReadyShop": 0,
+      "pChoices": 22,
+      "fights": 640,
+      "duration10": 72296,
+      "under5": 73,
+      "over20": 81,
+      "timeouts": 0,
+      "pFights": 160,
+      "gpt": 160,
+      "gptWins": 63
+    },
+    "6": {
+      "pShops": 160,
+      "draws": 795,
+      "pGold": 1975,
+      "types": 2465,
+      "synergies": 448,
+      "pReadyShop": 0,
+      "pChoices": 101,
+      "fights": 640,
+      "duration10": 69649,
+      "under5": 117,
+      "over20": 88,
+      "timeouts": 1,
+      "pFights": 160,
+      "gpt": 160,
+      "gptWins": 69
+    },
+    "7": {
+      "pShops": 160,
+      "draws": 785,
+      "pGold": 1175,
+      "types": 2850,
+      "synergies": 523,
+      "pReadyShop": 159,
+      "pChoices": 139,
+      "fights": 640,
+      "duration10": 69246,
+      "under5": 155,
+      "over20": 99,
+      "timeouts": 0,
+      "pFights": 160,
+      "withCombo": 640,
+      "changed": 34,
+      "ready": 1243,
+      "trigger": 1118,
+      "pending": 28,
+      "positive": 1014,
+      "pReady": 159,
+      "pTrigger": 142,
+      "gpt": 160,
+      "gptWins": 85
+    },
+    "8": {
+      "pShops": 160,
+      "draws": 525,
+      "pGold": 998,
+      "types": 3123,
+      "synergies": 574,
+      "pReadyShop": 160,
+      "pChoices": 149,
+      "fights": 640,
+      "duration10": 69424,
+      "under5": 156,
+      "over20": 101,
+      "timeouts": 0,
+      "pFights": 160,
+      "withCombo": 640,
+      "changed": 28,
+      "ready": 1264,
+      "trigger": 1124,
+      "pending": 34,
+      "positive": 1024,
+      "pReady": 160,
+      "pTrigger": 137,
+      "gpt": 160,
+      "gptWins": 85
+    },
+    "9": {
+      "pShops": 157,
+      "draws": 785,
+      "pGold": 2671,
+      "types": 3810,
+      "synergies": 669,
+      "pReadyShop": 157,
+      "pChoices": 155,
+      "fights": 604,
+      "duration10": 64767,
+      "under5": 188,
+      "over20": 107,
+      "timeouts": 0,
+      "pFights": 150,
+      "gpt": 150,
+      "gptWins": 91,
+      "withCombo": 604,
+      "changed": 20,
+      "ready": 1205,
+      "trigger": 1055,
+      "pending": 35,
+      "positive": 930,
+      "pReady": 150,
+      "pTrigger": 134
+    },
+    "10": {
+      "pShops": 135,
+      "draws": 625,
+      "pGold": 1057,
+      "types": 3735,
+      "synergies": 632,
+      "pReadyShop": 135,
+      "pChoices": 135,
+      "fights": 523,
+      "duration10": 52980,
+      "under5": 192,
+      "over20": 82,
+      "timeouts": 2,
+      "pFights": 126,
+      "withCombo": 523,
+      "changed": 22,
+      "ready": 1046,
+      "trigger": 874,
+      "pending": 54,
+      "positive": 750,
+      "pReady": 126,
+      "pTrigger": 103,
+      "gpt": 128,
+      "gptWins": 88
+    },
+    "11": {
+      "pShops": 120,
+      "draws": 385,
+      "pGold": 901,
+      "types": 3535,
+      "synergies": 597,
+      "pReadyShop": 120,
+      "pChoices": 120,
+      "fights": 466,
+      "duration10": 48498,
+      "under5": 189,
+      "over20": 92,
+      "timeouts": 0,
+      "pFights": 110,
+      "withCombo": 466,
+      "changed": 21,
+      "ready": 932,
+      "trigger": 744,
+      "pending": 44,
+      "positive": 631,
+      "pReady": 110,
+      "pTrigger": 83,
+      "gpt": 114,
+      "gptWins": 79
+    },
+    "12": {
+      "pShops": 94,
+      "draws": 470,
+      "pGold": 1760,
+      "types": 3186,
+      "synergies": 525,
+      "pReadyShop": 94,
+      "pChoices": 94,
+      "fights": 384,
+      "duration10": 38252,
+      "under5": 187,
+      "over20": 73,
+      "timeouts": 1,
+      "pFights": 87,
+      "withCombo": 384,
+      "changed": 18,
+      "ready": 768,
+      "trigger": 611,
+      "pending": 41,
+      "positive": 515,
+      "pReady": 87,
+      "pTrigger": 65,
+      "gpt": 100,
+      "gptWins": 57
+    },
+    "13": {
+      "pShops": 80,
+      "draws": 350,
+      "pGold": 1347,
+      "types": 2886,
+      "synergies": 467,
+      "pReadyShop": 80,
+      "pChoices": 80,
+      "fights": 322,
+      "duration10": 30173,
+      "under5": 171,
+      "over20": 59,
+      "timeouts": 1,
+      "pFights": 69,
+      "withCombo": 322,
+      "changed": 11,
+      "ready": 644,
+      "trigger": 485,
+      "pending": 32,
+      "positive": 407,
+      "pReady": 69,
+      "pTrigger": 54,
+      "gpt": 81,
+      "gptWins": 54
+    },
+    "14": {
+      "pShops": 64,
+      "draws": 127,
+      "pGold": 1457,
+      "types": 2367,
+      "synergies": 381,
+      "pReadyShop": 64,
+      "pChoices": 64,
+      "fights": 243,
+      "duration10": 23513,
+      "under5": 130,
+      "over20": 51,
+      "timeouts": 0,
+      "pFights": 56,
+      "withCombo": 243,
+      "changed": 9,
+      "ready": 486,
+      "trigger": 361,
+      "pending": 22,
+      "positive": 300,
+      "pReady": 56,
+      "pTrigger": 39,
+      "gpt": 67,
+      "gptWins": 40
+    },
+    "15": {
+      "fights": 170,
+      "duration10": 15558,
+      "under5": 97,
+      "over20": 32,
+      "timeouts": 0,
+      "withCombo": 170,
+      "changed": 12,
+      "ready": 340,
+      "trigger": 257,
+      "pending": 19,
+      "positive": 215,
+      "pReady": 33,
+      "pTrigger": 24,
+      "pShops": 44,
+      "draws": 18,
+      "pGold": 1554,
+      "types": 1624,
+      "synergies": 262,
+      "pReadyShop": 44,
+      "pChoices": 44,
+      "pFights": 33,
+      "gpt": 50,
+      "gptWins": 32
+    },
+    "16": {
+      "fights": 132,
+      "duration10": 10119,
+      "under5": 86,
+      "over20": 17,
+      "timeouts": 0,
+      "withCombo": 132,
+      "changed": 9,
+      "ready": 264,
+      "trigger": 200,
+      "pending": 19,
+      "positive": 149,
+      "pReady": 25,
+      "pTrigger": 15,
+      "pShops": 31,
+      "draws": 6,
+      "pGold": 1386,
+      "types": 1136,
+      "synergies": 186,
+      "pReadyShop": 31,
+      "pChoices": 31,
+      "pFights": 25,
+      "gpt": 35,
+      "gptWins": 25
+    }
+  },
+  "heroes": {
+    "gemini": {
+      "champ": 20,
+      "top4": 72,
+      "r16": 37,
+      "p": 20,
+      "pChamp": 0
+    },
+    "chatgpt": {
+      "champ": 34,
+      "top4": 83,
+      "r16": 49,
+      "p": 20,
+      "pChamp": 3
+    },
+    "grok": {
+      "champ": 16,
+      "top4": 78,
+      "r16": 35,
+      "p": 20,
+      "pChamp": 3
+    },
+    "minimax": {
+      "champ": 22,
+      "top4": 81,
+      "r16": 45,
+      "p": 20,
+      "pChamp": 2
+    },
+    "qwen": {
+      "champ": 16,
+      "top4": 81,
+      "r16": 36,
+      "p": 20,
+      "pChamp": 4
+    },
+    "kimi": {
+      "champ": 23,
+      "top4": 89,
+      "r16": 55,
+      "p": 20,
+      "pChamp": 2
+    },
+    "claude": {
+      "champ": 19,
+      "top4": 71,
+      "r16": 41,
+      "p": 20,
+      "pChamp": 4
+    },
+    "deepseek": {
+      "champ": 10,
+      "top4": 85,
+      "r16": 29,
+      "p": 20,
+      "pChamp": 1
+    }
+  },
+  "trials": {
+    "3": {
+      "fights": 1280,
+      "clear": 1280,
+      "duration10": 195301,
+      "heroDead": 0,
+      "startedBattles": 0,
+      "startedCount": 0,
+      "bladesBattles": 0,
+      "bladesCount": 0,
+      "mirrorsBattles": 0,
+      "mirrorsCount": 0,
+      "turnedBattles": 0,
+      "turnedCount": 0,
+      "shotsBattles": 0,
+      "shotsCount": 0,
+      "breaksBattles": 0,
+      "breaksCount": 0,
+      "delaysBattles": 0,
+      "delaysCount": 0,
+      "p": 160,
+      "pClear": 160,
+      "pStage4": 160,
+      "pDuration10": 24298
+    },
+    "6": {
+      "fights": 1280,
+      "clear": 1170,
+      "duration10": 305639,
+      "heroDead": 97,
+      "startedBattles": 1264,
+      "startedCount": 1264,
+      "bladesBattles": 468,
+      "bladesCount": 543,
+      "mirrorsBattles": 0,
+      "mirrorsCount": 0,
+      "turnedBattles": 0,
+      "turnedCount": 0,
+      "shotsBattles": 0,
+      "shotsCount": 0,
+      "breaksBattles": 0,
+      "breaksCount": 0,
+      "delaysBattles": 0,
+      "delaysCount": 0,
+      "p": 160,
+      "pClear": 149,
+      "pStage4": 149,
+      "pDuration10": 38052,
+      "pGuards6": 154,
+      "pGuards8": 126,
+      "pGuards10": 84,
+      "pGuards12": 57,
+      "focus4": {
+        "clear": 138,
+        "same": 144,
+        "toClear": 0,
+        "lostClear": 11,
+        "down": 15,
+        "up": 1
+      },
+      "focus45": {
+        "clear": 131,
+        "same": 136,
+        "toClear": 0,
+        "lostClear": 18,
+        "down": 23,
+        "up": 1
+      },
+      "pStage2": 6,
+      "pStage3": 4,
+      "pStage1": 1
+    },
+    "9": {
+      "fights": 1244,
+      "clear": 1066,
+      "duration10": 285752,
+      "heroDead": 163,
+      "startedBattles": 0,
+      "startedCount": 0,
+      "bladesBattles": 0,
+      "bladesCount": 0,
+      "mirrorsBattles": 1236,
+      "mirrorsCount": 14128,
+      "turnedBattles": 1183,
+      "turnedCount": 1183,
+      "shotsBattles": 0,
+      "shotsCount": 0,
+      "breaksBattles": 0,
+      "breaksCount": 0,
+      "delaysBattles": 0,
+      "delaysCount": 0,
+      "p": 157,
+      "pClear": 129,
+      "pStage4": 129,
+      "pDuration10": 36206,
+      "focus4": {
+        "clear": 130,
+        "same": 142,
+        "toClear": 3,
+        "lostClear": 2,
+        "down": 7,
+        "up": 8
+      },
+      "focus45": {
+        "clear": 129,
+        "same": 133,
+        "toClear": 6,
+        "lostClear": 6,
+        "down": 11,
+        "up": 13
+      },
+      "pStage1": 12,
+      "pStage3": 6,
+      "pStage2": 10
+    },
+    "12": {
+      "fights": 853,
+      "clear": 674,
+      "duration10": 212734,
+      "heroDead": 170,
+      "startedBattles": 799,
+      "startedCount": 1543,
+      "bladesBattles": 0,
+      "bladesCount": 0,
+      "mirrorsBattles": 0,
+      "mirrorsCount": 0,
+      "turnedBattles": 0,
+      "turnedCount": 0,
+      "shotsBattles": 220,
+      "shotsCount": 235,
+      "breaksBattles": 746,
+      "breaksCount": 1272,
+      "delaysBattles": 56,
+      "delaysCount": 58,
+      "p": 94,
+      "pClear": 70,
+      "pStage4": 70,
+      "pDuration10": 21884,
+      "focus4": {
+        "clear": 65,
+        "same": 76,
+        "toClear": 2,
+        "lostClear": 7,
+        "down": 12,
+        "up": 6
+      },
+      "focus45": {
+        "clear": 69,
+        "same": 78,
+        "toClear": 2,
+        "lostClear": 3,
+        "down": 10,
+        "up": 6
+      },
+      "pStage2": 6,
+      "pStage0": 7,
+      "pStage1": 10,
+      "pStage3": 1
+    }
+  },
+  "main": {
+    "summon": {
+      "ready": 1117,
+      "trigger": 1114,
+      "pending": 31,
+      "positive": 992,
+      "pReady": 134,
+      "pTrigger": 134
+    },
+    "ult": {
+      "ready": 853,
+      "trigger": 801,
+      "pending": 24,
+      "positive": 764,
+      "pReady": 91,
+      "pTrigger": 88
+    },
+    "counter": {
+      "ready": 470,
+      "trigger": 431,
+      "pending": 15,
+      "positive": 386,
+      "pReady": 55,
+      "pTrigger": 55
+    },
+    "shield": {
+      "ready": 648,
+      "trigger": 338,
+      "pending": 23,
+      "positive": 298,
+      "pReady": 81,
+      "pTrigger": 40
+    },
+    "crit": {
+      "ready": 383,
+      "trigger": 350,
+      "pending": 14,
+      "positive": 288,
+      "pReady": 44,
+      "pTrigger": 39
+    },
+    "basic": {
+      "ready": 1175,
+      "trigger": 782,
+      "pending": 74,
+      "positive": 636,
+      "pReady": 111,
+      "pTrigger": 69
+    },
+    "time": {
+      "ready": 334,
+      "trigger": 263,
+      "pending": 8,
+      "positive": 236,
+      "pReady": 37,
+      "pTrigger": 32
+    },
+    "thunder": {
+      "ready": 409,
+      "trigger": 368,
+      "pending": 26,
+      "positive": 306,
+      "pReady": 48,
+      "pTrigger": 41
+    },
+    "food": {
+      "ready": 339,
+      "trigger": 336,
+      "pending": 13,
+      "positive": 294,
+      "pReady": 43,
+      "pTrigger": 41
+    },
+    "heal": {
+      "ready": 594,
+      "trigger": 572,
+      "pending": 4,
+      "positive": 505,
+      "pReady": 54,
+      "pTrigger": 51
+    },
+    "hunt": {
+      "ready": 402,
+      "trigger": 206,
+      "pending": 58,
+      "positive": 96,
+      "pReady": 49,
+      "pTrigger": 19
+    },
+    "dodge": {
+      "ready": 202,
+      "trigger": 179,
+      "pending": 2,
+      "positive": 158,
+      "pReady": 46,
+      "pTrigger": 42
+    },
+    "freeze": {
+      "ready": 593,
+      "trigger": 491,
+      "pending": 11,
+      "positive": 439,
+      "pReady": 55,
+      "pTrigger": 45
+    },
+    "burn": {
+      "ready": 383,
+      "trigger": 366,
+      "pending": 7,
+      "positive": 345,
+      "pReady": 71,
+      "pTrigger": 65
+    },
+    "poison": {
+      "ready": 191,
+      "trigger": 175,
+      "pending": 11,
+      "positive": 149,
+      "pReady": 16,
+      "pTrigger": 16
+    },
+    "econ": {
+      "ready": 99,
+      "trigger": 57,
+      "pending": 7,
+      "positive": 43,
+      "pReady": 40,
+      "pTrigger": 19
+    }
+  },
+  "second": {
+    "crit": {
+      "ready": 496,
+      "trigger": 416,
+      "pending": 60,
+      "positive": 356,
+      "pReady": 54,
+      "pTrigger": 51
+    },
+    "thunder": {
+      "ready": 790,
+      "trigger": 672,
+      "pending": 0,
+      "positive": 672,
+      "pReady": 78,
+      "pTrigger": 68
+    },
+    "counter": {
+      "ready": 622,
+      "trigger": 508,
+      "pending": 57,
+      "positive": 451,
+      "pReady": 30,
+      "pTrigger": 21
+    },
+    "shield": {
+      "ready": 419,
+      "trigger": 376,
+      "pending": 0,
+      "positive": 303,
+      "pReady": 27,
+      "pTrigger": 23
+    },
+    "freeze": {
+      "ready": 870,
+      "trigger": 714,
+      "pending": 119,
+      "positive": 595,
+      "pReady": 82,
+      "pTrigger": 56
+    },
+    "hunt": {
+      "ready": 674,
+      "trigger": 492,
+      "pending": 0,
+      "positive": 492,
+      "pReady": 88,
+      "pTrigger": 62
+    },
+    "poison": {
+      "ready": 759,
+      "trigger": 619,
+      "pending": 0,
+      "positive": 554,
+      "pReady": 72,
+      "pTrigger": 63
+    },
+    "dodge": {
+      "ready": 643,
+      "trigger": 540,
+      "pending": 34,
+      "positive": 506,
+      "pReady": 62,
+      "pTrigger": 50
+    },
+    "time": {
+      "ready": 545,
+      "trigger": 467,
+      "pending": 0,
+      "positive": 301,
+      "pReady": 70,
+      "pTrigger": 55
+    },
+    "food": {
+      "ready": 611,
+      "trigger": 541,
+      "pending": 0,
+      "positive": 512,
+      "pReady": 78,
+      "pTrigger": 63
+    },
+    "basic": {
+      "ready": 235,
+      "trigger": 208,
+      "pending": 29,
+      "positive": 164,
+      "pReady": 62,
+      "pTrigger": 52
+    },
+    "heal": {
+      "ready": 274,
+      "trigger": 238,
+      "pending": 0,
+      "positive": 199,
+      "pReady": 59,
+      "pTrigger": 53
+    },
+    "ult": {
+      "ready": 406,
+      "trigger": 347,
+      "pending": 0,
+      "positive": 257,
+      "pReady": 84,
+      "pTrigger": 70
+    },
+    "summon": {
+      "ready": 208,
+      "trigger": 176,
+      "pending": 0,
+      "positive": 142,
+      "pReady": 51,
+      "pTrigger": 46
+    },
+    "burn": {
+      "ready": 443,
+      "trigger": 355,
+      "pending": 0,
+      "positive": 305,
+      "pReady": 34,
+      "pTrigger": 23
+    },
+    "econ": {
+      "ready": 197,
+      "trigger": 160,
+      "pending": 29,
+      "positive": 126,
+      "pReady": 44,
+      "pTrigger": 40,
+      "poor": 3
+    }
+  },
+  "schedule": {
+    "pairs4plus": 7597,
+    "immediate4plus": 1023,
+    "playerPairs4plus": 1864,
+    "playerImmediate4plus": 268,
+    "r16": 132,
+    "r16Bye": 35,
+    "r16Active2": 97,
+    "champWin": 104,
+    "moreThanOne": 61,
+    "hpTie": 3,
+    "seatTie": 3,
+    "repeatGames": 160,
+    "pRepeatGames": 136,
+    "pTriple": 30,
+    "multiByeGames": 98,
+    "byes": 569,
+    "backToBackByes": 77,
+    "notLeastByes": 143,
+    "r16Active3": 35,
+    "champBye": 17,
+    "champLoss": 11
+  },
+  "economy": {
+    "draws": 7703,
+    "shops": 2005,
+    "fullDraws": 1075,
+    "playerWins": 19,
+    "playerTop4": 66,
+    "playerR10": 135,
+    "playerWishes": 135,
+    "playerSecond": 68,
+    "playerMain": 49,
+    "playerGold": 3008,
+    "pBuys": 1013,
+    "aiR10": 996,
+    "aiWishes": 770
+  },
+  "example": {
+    "12-4-down": {
+      "gameSeed": 1569496454,
+      "hero": "claude",
+      "base": 2,
+      "alt": 1,
+      "hp": [
+        25.3,
+        49.4
+      ],
+      "enemies": [
+        "meter",
+        "m429",
+        "context"
+      ]
+    },
+    "champBye": {
+      "gameSeed": 1248254083,
+      "hero": "chatgpt",
+      "champ": 6,
+      "bye": 6,
+      "match": [
+        [
+          5,
+          4,
+          4
+        ]
+      ],
+      "top": [
+        [
+          6,
+          "gemini",
+          13,
+          26
+        ],
+        [
+          4,
+          "grok",
+          10,
+          26
+        ],
+        [
+          5,
+          "qwen",
+          -2,
+          30
+        ]
+      ]
+    },
+    "9-45-down": {
+      "gameSeed": 243449954,
+      "hero": "deepseek",
+      "base": 4,
+      "alt": 2,
+      "hp": [
+        0,
+        26.2
+      ],
+      "enemies": [
+        "echo",
+        "m429",
+        "inject"
+      ]
+    },
+    "6-4-down": {
+      "gameSeed": 44506366,
+      "hero": "gemini",
+      "base": 4,
+      "alt": 2,
+      "hp": [
+        0,
+        24.9
+      ],
+      "enemies": [
+        "cutter",
+        "truncated",
+        "context"
+      ]
+    },
+    "6-45-down": {
+      "gameSeed": 44506366,
+      "hero": "gemini",
+      "base": 4,
+      "alt": 1,
+      "hp": [
+        0,
+        42.4
+      ],
+      "enemies": [
+        "cutter",
+        "truncated",
+        "context"
+      ]
+    },
+    "champLoss": {
+      "gameSeed": 950828271,
+      "hero": "chatgpt",
+      "champ": 6,
+      "bye": 4,
+      "match": [
+        [
+          6,
+          7,
+          7
+        ]
+      ],
+      "top": [
+        [
+          6,
+          "gemini",
+          5,
+          26
+        ],
+        [
+          4,
+          "kimi",
+          1,
+          26
+        ],
+        [
+          7,
+          "grok",
+          1,
+          26
+        ]
+      ]
+    },
+    "9-45-up": {
+      "gameSeed": 1254341412,
+      "hero": "grok",
+      "base": 1,
+      "alt": 2,
+      "hp": [
+        64.4,
+        31.4
+      ],
+      "enemies": [
+        "echo",
+        "m429",
+        "wrapper"
+      ]
+    },
+    "9-4-down": {
+      "gameSeed": 1171672458,
+      "hero": "gemini",
+      "base": 3,
+      "alt": 1,
+      "hp": [
+        5.8,
+        42.6
+      ],
+      "enemies": [
+        "echo",
+        "m429",
+        "inject"
+      ]
+    },
+    "12-45-down": {
+      "gameSeed": 1639617952,
+      "hero": "qwen",
+      "base": 2,
+      "alt": 1,
+      "hp": [
+        13.7,
+        42.8
+      ],
+      "enemies": [
+        "meter",
+        "m429",
+        "context"
+      ]
+    },
+    "9-4-up": {
+      "gameSeed": 1045621305,
+      "hero": "minimax",
+      "base": 2,
+      "alt": 3,
+      "hp": [
+        17.3,
+        5
+      ],
+      "enemies": [
+        "echo",
+        "m429",
+        "wrapper"
+      ]
+    },
+    "12-4-up": {
+      "gameSeed": 650493797,
+      "hero": "minimax",
+      "base": 3,
+      "alt": 4,
+      "hp": [
+        4.3,
+        0
+      ],
+      "enemies": [
+        "meter",
+        "m429",
+        "context"
+      ]
+    },
+    "12-45-up": {
+      "gameSeed": 492905948,
+      "hero": "kimi",
+      "base": 1,
+      "alt": 2,
+      "hp": [
+        39.5,
+        26.1
+      ],
+      "enemies": [
+        "meter",
+        "m429",
+        "context"
+      ]
+    },
+    "6-4-up": {
+      "gameSeed": 1066890643,
+      "hero": "chatgpt",
+      "base": 2,
+      "alt": 3,
+      "hp": [
+        27.7,
+        8.3
+      ],
+      "enemies": [
+        "cutter",
+        "truncated",
+        "context"
+      ]
+    },
+    "6-45-up": {
+      "gameSeed": 786190704,
+      "hero": "kimi",
+      "base": 2,
+      "alt": 3,
+      "hp": [
+        13.7,
+        0.4
+      ],
+      "enemies": [
+        "cutter",
+        "truncated",
+        "context"
+      ]
+    }
+  }
+}

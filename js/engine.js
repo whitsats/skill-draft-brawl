@@ -234,7 +234,11 @@
     if (!ovf.maxed) return;
     const apply = useSourceFx ? addSourceFx : addFx;
     if (sg.awaken) apply(total, sg.awaken.fx, { source: 'awaken_' + arch });
-    if (ovf.ov > 0 && sg.overflow) for (let k = 0; k < ovf.ov; k++) apply(total, sg.overflow.fx, { source: 'overflow_' + arch + '_' + k });
+    if (ovf.ov > 0 && sg.overflow) for (let k = 0; k < ovf.ov; k++) {
+      const fx = sg.overflow.fx;
+      const scaled = k && !CONFIG.legacy ? Object.fromEntries(Object.entries(fx).map(([key,v])=>[key,v*.6])) : fx;
+      apply(total, scaled, { source:'overflow_'+arch+'_'+k });
+    }
   }
 
   /* ---------------- 属性合成 ---------------- */
@@ -248,7 +252,8 @@
     for (const id of Object.keys(loadout.cards || {})) {
       const c = CARD_BY_ID[id];
       if (!c) continue;
-      const star = clamp(loadout.cards[id] || 1, 1, MAX_STAR);
+      const rank = loadout.cards[id] || 1;
+      const star = rank > MAX_STAR && !overflowFor(loadout,c.arch).maxed ? MAX_STAR : rank;
       addSourceFx(total, c.fx(star), { source: 'card:' + id, label: '连击' });
     }
     for (const id of (loadout.treasures || [])) {
@@ -268,15 +273,25 @@
     const st = Object.assign({}, total);
     st.heroId = hero.id;
     st.gold = gold;
-    st.maxHp = Math.round(hero.base.hp * (1 + (total.hpPct || 0)) * HP_SCALE);
-    st.atk = round1(hero.base.atk * (1 + (total.atkPct || 0) + (total.atkPer10GoldPct || 0) * Math.floor(gold / 10)));
+    const base=CONFIG.legacy && hero.previousBase || hero.base;
+    st.maxHp = Math.round(base.hp * (1 + (total.hpPct || 0)) * HP_SCALE);
+    st.atk = round1(base.atk * (1 + (total.atkPct || 0) + (total.atkPer10GoldPct || 0) * Math.floor(gold / 10)));
     st.interval = clamp(hero.base.interval / (1 + (total.hastePct || 0)), 0.30, 6);
     st.critRate = clamp(hero.base.crit + (total.critRate || 0), 0, 0.85);
     st.critDmg = hero.base.critDmg + (total.critDmg || 0);
+    // 反伤和护盾转伤高额叠加后保留成长，避免完全靠挨打反杀。
+    if(!CONFIG.legacy){
+      if(st.thornsPct>.30)st.thornsPct=.30+(st.thornsPct-.30)*.4;
+      if(st.shieldDamagePct>.20)st.shieldDamagePct=.20+(st.shieldDamagePct-.20)*.5;
+    }
     st.armorPct = clamp(total.armorPct || 0, 0, 0.65);
     st.dodgePct = clamp(total.dodgePct || 0, 0, 0.27);
     st.freezeChance = clamp(total.freezeChance || 0, 0, 0.52);
     // 派生默认值
+    if(!CONFIG.legacy){
+      if(st.poisonDps && !st.poisonStacks)st.poisonStacks=1;
+      if(st.burnDps && !st.burnStacks)st.burnStacks=1;
+    }
     st.poisonDur = 5 + (total.poisonDur || 0);
     st.burnDur = 3 + (total.burnDur || 0);
     st.freezeDur = 1.4 + (total.freezeDur || 0);
@@ -374,8 +389,73 @@
     return {
       kind: 'hero', heroId: hero.id, name: hero.name, nick: hero.nick, slot: 0,
       side, loadout, gold: info.gold || 0, ownerName: info.ownerName || '', player: !!info.player,
-      label: info.label || hero.name, mainArch: info.mainArch || null,
+      label: info.label || hero.name, mainArch: info.mainArch || null, secondArch: info.secondArch || null,
     };
+  }
+
+  function comboFor(loadout, main, second, round) {
+    if (!D.ARCH_IDS.includes(main) || !D.ARCH_IDS.includes(second) || main === second) return null;
+    const counts = archCounts(loadout), cfg = D.COMBO;
+    const m = counts[main] || 0, s = counts[second] || 0;
+    const ready = round >= cfg.round && m >= cfg.mainNeed && s >= cfg.secondNeed;
+    return { main, second, m, s, ready };
+  }
+
+  // 只记录判定依据，不依赖播放事件。静默模拟、跳过与播放使用同一份战报。
+  function comboReport(c, foe) {
+    if (!c) return null;
+    let reason = null;
+    if (c.at == null) {
+      if (c.progress >= D.COMBO[c.main].at) reason = 'foeDown';
+      else if (c.main === 'hunt') {
+        if (c.fellOnHit) reason = 'selfDown';
+        else if (c.lethalHit) reason = 'foeDown';
+        else reason = foe?.halfSource || 'aboveHalf';
+      }
+    }
+    return { main: c.main, second: c.second, at: c.at == null ? null : Math.round(c.at * 10) / 10,
+      progress: Math.floor(c.progress * 10) / 10, amount: Math.round(c.amount * 100) / 100,
+      pending: !!c.pending, energy:c.energy || 0, absorbed: Math.round(c.absorbed), extended: !!c.extended,
+      reason, ticks: c.ticks || 0 };
+  }
+
+  const HALF_SOURCES = { poison:'中毒', burn:'灼烧', summon:'召唤物', thorns:'反伤', counter:'反击',
+    thunder:'落雷', burst:'反震', critExtra:'暴击附伤' };
+  const PENDING_REASONS = { freeze:'敌方没再普攻', dodge:'没再受到直接攻击', counter:'未等到可反击的普攻' };
+
+  function comboSummary(c) {
+    if (!c) return '';
+    const value = Math.round(c.amount);
+    if (c.at == null) {
+      const def = D.COMBO[c.main];
+      const miss = '未发动 · ';
+      if (c.reason === 'foeDown' || c.progress >= def.at) return miss + '判定时对手已倒下';
+      if (c.main === 'hunt') {
+        if (c.reason === 'selfDown') return miss + '压至半血时自身先倒下';
+        if (c.reason === 'aboveHalf') return miss + '未将对手压至半血';
+        if (HALF_SOURCES[c.reason]) return miss + HALF_SOURCES[c.reason] + '压至半血后，本体未在半血内命中';
+        return miss + '本体命中后未满足半血与存活条件';
+      }
+      if (c.main === 'econ' && c.progress < 0) return miss + '开战未满 10 金';
+      return miss + def.event + ' ' + c.progress + '/' + def.at + ({heal:'%', econ:' 秒', poison:' 层', burn:' 层'}[c.main] || ' 次');
+    }
+    const when = c.at.toFixed(1) + ' 秒发动 · ';
+    if (c.pending) return when + (PENDING_REASONS[c.second] || '没再命中普攻');
+    if (c.ticks === 0 && ['heal','burn','poison'].includes(c.second)) return when + '未等到首次生效';
+    if (c.amount === 0 && c.ticks != null && ['time','heal','food'].includes(c.second)) {
+      return when + '满血，无有效治疗' + (c.energy ? ' · 充能 +' + c.energy : '');
+    }
+    if (c.second === 'ult' && c.amount === 0) return when + '能量已满';
+    if (c.second === 'shield' && c.amount === 0) return when + '护盾已满';
+    if (c.second === 'shield' && !c.absorbed) return when + '获盾 ' + value + '，未吸收伤害';
+    const result = {
+      food:'有效治疗 '+value+' · 充能 +'+(c.energy||0), time:'回溯治疗 '+value,
+      shield: '获盾 ' + value + ' · 吸收 ' + c.absorbed, heal: '有效治疗 ' + value,
+      crit: '普攻必暴 ' + value + ' 次', ult: '充能 +' + value,
+      freeze: '普攻推迟 ' + c.amount + ' 秒', dodge: '减免 ' + value,
+      summon: (c.extended ? '续时' : '灵蝶') + '伤害 ' + value
+    };
+    return when + (result[c.second] || '追加伤害 ' + value);
   }
 
   class Battle {
@@ -401,6 +481,7 @@
       this._buildSide('left', setup.left || []);
       this._buildSide('right', setup.right || []);
       this._startBattle();
+      if (setup.trial && this.mode === 'pve') this.trial = G.TRIALS.attach(G.ENGINE,this,setup);
     }
 
     _nextId(prefix) { return prefix + (++this._uid); }
@@ -432,6 +513,14 @@
       };
       if (spec.kind === 'hero') {
         st = computeStats(spec.loadout, { gold: spec.gold || 0 });
+        if (st.mealHeal || st.mealHit || st.mealShield || st.mealEnergy) u.nextMeal = 1.5;
+        if (st.rewind) u.nextRewind = 4;
+        const pair = !CONFIG.legacy && this.mode === 'pvp' && this.round >= D.COMBO.round
+          ? comboFor(spec.loadout, spec.mainArch, spec.secondArch, this.round) : null;
+        if (pair && pair.ready) u.combo = {
+          main:pair.main, second:pair.second, progress:pair.main === 'econ' && u.gold < 10 ? -1 : 0,
+          at:null, amount:0, absorbed:0, pending:false
+        };
         u.heroId = spec.heroId;
         u.art = spec.heroId;
         u.name = spec.name;
@@ -482,7 +571,10 @@
       for (const u of this.units) {
         if (u.kind !== 'hero') continue;
         const n = Math.round(u.stats.summonOnStart || 0);
-        for (let i = 0; i < n; i++) this.spawnSummon(u, 'butterfly', ev, true);
+        for (let i = 0; i < n; i++) {
+          const bf = this.spawnSummon(u,'butterfly',ev,true);
+          if (bf && i === 0 && u.stats.firstButterfly) bf.expiresAt += u.stats.firstButterfly;
+        }
       }
     }
 
@@ -591,6 +683,126 @@
     }
 
     /* ---------- 能量与护盾、治疗 ---------- */
+    // 合招只从原生战斗事件计数。先锁定触发，再结算，事件数组只用于表现。
+    _signal(u, event, ev, value) {
+      const c = u && u.combo;
+      if (!c || c.main !== event || c.at != null || !u.alive || u.hp <= 0) return;
+      const need = D.COMBO[event].at;
+      if (event === 'poison' || event === 'burn' || event === 'econ') c.progress = Math.max(c.progress, value);
+      else c.progress += value == null ? 1 : value;
+      if (c.progress + 1e-8 < need) return;
+      const foe = this.units.find(x => x.side !== u.side && x.kind === 'hero' && x.alive && x.hp > 0);
+      if (!foe) return;
+      c.at = this.time;
+      if (ev) ev.push({type:'combo', source:u.uid, target:u.uid, main:c.main, second:c.second, at:this.time});
+      switch (c.second) {
+        case 'thunder':
+          for (const x of this.units.slice()) if (x.side !== u.side && x.alive) {
+            this._comboDamage(u,x,u.stats.atk*(x.kind==='hero'?.65:.325),'thunder',ev);
+          }
+          break;
+        case 'hunt':
+          this._comboDamage(u,foe,u.stats.atk*(foe.hp<=foe.maxHp*.5?1.1:.55),'hunt',ev);
+          break;
+        case 'food':
+          c.amount = this.healUnit(u,u.maxHp*.03,u,'combo',ev);
+          c.energy = Math.min(5,100-u.energy); u.energy += c.energy;
+          break;
+        case 'time':
+          c.amount = this.healUnit(u,Math.min(u.maxHp*.06,(u.maxHp-u.hp)*.12),u,'combo',ev);
+          break;
+        case 'ult':
+          c.amount = Math.min(12, 100 - u.energy);
+          u.energy += c.amount;
+          break;
+        case 'shield':
+          c.amount = this.gainShield(u, u.maxHp * 0.05, ev, 'combo');
+          break;
+        case 'summon': {
+          let bf = this.spawnSummon(u, 'butterfly', ev);
+          if (bf) { bf.expiresAt = this.time + 4; bf.linkFrom = this.time; }
+          else {
+            bf = this._ownerButterflies(u).sort((a,b) => a.expiresAt - b.expiresAt)[0];
+            if (!bf) break;
+            bf.linkFrom = bf.expiresAt;
+            bf.expiresAt += 4;
+            c.extended = true;
+          }
+          break;
+        }
+        case 'freeze':
+          foe.delayedBy = c;
+          c.pending = true;
+          break;
+        case 'heal':
+          this._scheduleCombo(u, u, 4, u.maxHp * 0.01);
+          break;
+        case 'burn':
+        case 'poison': {
+          const fire = c.second === 'burn';
+          const amount = u.stats.atk * (fire ? 0.30 : 0.18);
+          this._scheduleCombo(u, foe, fire ? 2 : 3, amount);
+          if (fire) for (const x of this.units) {
+            if (x.side === foe.side && x.alive && x.kind === 'summon') this._scheduleCombo(u, x, 2, amount * MECH.burnSplashPct);
+          }
+          break;
+        }
+        default: c.pending = true;
+      }
+    }
+
+    _scheduleCombo(owner, unit, ticks, amount) {
+      // 独立计时，不改已有中毒/灼烧层数、伤害或过期时间。
+      const fx = { owner, left: ticks, next: this.time + 1, amount };
+      (unit.comboTicks || (unit.comboTicks = [])).push(fx);
+      this.hasComboTicks = true;
+    }
+
+    _comboDamage(owner, unit, raw, category, ev) {
+      if (!unit.alive || unit.hp <= 0) return;
+      const dot = category === 'poison' || category === 'burn';
+      const hit = this.applyDamage(dot ? null : owner, unit, raw, {
+        category, combo:true, trueDamage:dot, noBurst:true, label:'合招',
+      }, ev);
+      owner.combo.amount += hit.dealt;
+      if (unit.hp <= 0) this._handleDeath(unit, owner, ev);
+    }
+
+    _tickCombos(ev) {
+      let ticking = false;
+      for (const u of this.units) {
+        if (!u.alive || !u.comboTicks) continue;
+        for (const fx of u.comboTicks) {
+          if (fx.left <= 0 || !u.alive) continue;
+          if (this.time + 1e-8 >= fx.next) {
+            const c = fx.owner.combo;
+            c.ticks = (c.ticks || 0) + 1;
+            fx.left--; fx.next++;
+            if (c.second === 'heal') c.amount += this.healUnit(u, fx.amount, u, 'combo', ev);
+            else this._comboDamage(fx.owner, u, fx.amount, c.second, ev);
+          }
+          if (fx.left > 0) ticking = true;
+        }
+      }
+      this.hasComboTicks = ticking;
+    }
+
+    _act(u, ev) {
+      if (u.kind === 'hero' && u.energy >= 100) {
+        this.castUlt(u, ev);
+        if (u.alive) u.nextAttackAt = this.time + this._intervalOf(u) * 0.8;
+      } else if (u.delayedBy) {
+        // 只推迟下一次普攻，不吞掉大招或延长冻结。
+        u.delayedBy.pending = false;
+        u.delayedBy.amount = 0.35;
+        u.delayedBy = null;
+        u.nextAttackAt = this.time + 0.35;
+      } else {
+        this.basicAttack(u, ev);
+        if (u.alive) u.nextAttackAt = this.time + this._intervalOf(u);
+      }
+    }
+
     _gainEnergy(u, amount) {
       if (!u || u.kind !== 'hero' || !u.alive) return;
       u.energy = clamp(u.energy + amount * (1 + (u.stats.energyPct || 0)), 0, 100);
@@ -618,7 +830,8 @@
       if (u.antiHealUntil > this.time) amt *= (1 - (u.antiHealPct || MECH.healCutPct));
       amt *= this._decayMult(this.time);
       const before = u.hp;
-      const after = Math.min(u.maxHp, before + amt);
+      // 治疗只能补足缺失生命。异常的超上限数值也不能产生负治疗和额外溢出盾。
+      const after = Math.max(before, Math.min(u.maxHp, before + amt));
       const healed = after - before;
       const over = amt - healed;
       u.hp = after;
@@ -629,6 +842,7 @@
       if (over > 0.5 && u.stats.overhealShieldPct > 0) {
         this.gainShield(u, over * u.stats.overhealShieldPct, ev, 'overflow');
       }
+      if (healed > 0 && cause !== 'combo') this._signal(u, 'heal', ev, 100 * healed / u.maxHp);
       return healed;
     }
 
@@ -636,9 +850,16 @@
       if (!target || !target.alive) return false;
       if (target.kind === 'summon') return false; // 召唤克制冰冻：灵蝶/镜像免疫冻结
       const t = this.time;
-      if (target.frozenUntil <= t && !force && t < target.freezeImmuneUntil) return false;
+      // 新赛制的普通冻结不能在冻结期间无限续时。天赋和大招仍可强制命中。
+      if(!force && target.frozenUntil<=t && t<target.freezeImmuneUntil)return false;
+      if(!CONFIG.legacy && !force && target.frozenUntil>t){
+        if(target.freezeExtended || t+dur<=target.frozenUntil)return false;
+        target.freezeExtended=true;
+        dur=Math.min(dur,target.frozenUntil-t+.65);
+      } else if(target.frozenUntil<=t) target.freezeExtended=false;
       target.frozenUntil = Math.max(target.frozenUntil, t + dur);
       target.freezeImmuneUntil = target.frozenUntil + 0.65;
+      if (target.kind === 'hero') this._signal(source, 'freeze', ev);
       if (target.nextAttackAt < target.frozenUntil) target.nextAttackAt = target.frozenUntil + 0.02;
       if (ev) ev.push({ type: 'status', status: 'freeze', target: target.uid, source: source ? source.uid : null, dur, at: t });
       return true;
@@ -662,6 +883,7 @@
         cur.until = t + dur;
       }
       if (first) this._status(ev, 'poison', target, attacker);
+      if (target.kind === 'hero') this._signal(attacker, 'poison', ev, target.poison.stacks);
     }
     applyBurn(attacker, target, stacks, dpsPct, dur, ev) {
       if (!target.alive || stacks <= 0 || dpsPct <= 0) return;
@@ -676,6 +898,7 @@
         cur.until = t + dur;
       }
       if (first) this._status(ev, 'burn', target, attacker);
+      if (target.kind === 'hero') this._signal(attacker, 'burn', ev, target.burn.stacks);
       // 克制机制：灼烧溅射敌方召唤物（灵蝶/镜像各吃 50% 层数）
       if (target.kind !== 'summon') {
         const splashStacks = Math.max(1, Math.round(stacks * MECH.burnSplashPct));
@@ -734,6 +957,7 @@
         if (st.rampPct && attacker.rampStacks) m += st.rampPct * attacker.rampStacks * (1 + (st.dmgPct || 0));
       }
       let extra = 0;
+      if (st.huntPct && target.hp <= .5 * target.maxHp) extra += st.huntPct;
       if (st.executePct && target.hp / target.maxHp < 0.35) extra += st.executePct;
       if (st.ragePct) extra += st.ragePct * Math.min(10, Math.floor((1 - attacker.hp / attacker.maxHp) * 10 + 1e-6));
       if (st.shatterPct && target.frozenUntil > t) extra += st.shatterPct;
@@ -759,12 +983,19 @@
         if (this.time > MECH.suddenAt) taken *= 1 + MECH.suddenRamp * (this.time - MECH.suddenAt);
         amount *= taken;
       }
+      if (opts.direct && amount > 0 && target.combo && target.combo.pending && target.combo.second === 'dodge') {
+        target.combo.pending = false;
+        target.combo.amount = amount * 0.35;
+        amount -= target.combo.amount;
+      }
       let absorbed = 0, hpDmg = 0, broke = false;
       if (!trueDmg && target.shield > 0) {
         // 大招克护盾：大招对护盾造成 200%（ultShieldMult）破盾伤害
         const shieldMult = (opts.category === 'ult') ? MECH.ultShieldMult : 1;
         absorbed = Math.min(target.shield, amount * shieldMult);
         target.shield -= absorbed;
+        const shield = target.combo;
+        if (shield && shield.second === 'shield') shield.absorbed = Math.min(shield.amount, shield.absorbed + absorbed);
         amount -= absorbed / shieldMult;
         if (target.shield <= 1e-7) {
           target.shield = 0;
@@ -775,7 +1006,11 @@
         hpDmg = Math.min(target.hp, amount);
         target.hp = Math.max(0, target.hp - amount);
       }
+      if (target.nextRewind && hpDmg > 0) target.rewindLoss = (target.rewindLoss || 0) + hpDmg;
       const dealt = absorbed + hpDmg;
+      if (target.kind === 'hero' && hpDmg > 0 && target.hp > 0 && target.hp <= target.maxHp * .5) {
+        target.halfSource = source?.kind === 'summon' ? 'summon' : opts.category;
+      }
       if (ev) {
         ev.push({
           type: 'damage', target: target.uid, source: source ? source.uid : null, amount: dealt,
@@ -797,7 +1032,8 @@
       }
       if (catSide) this.damage[catSide] += dealt;
       // 受击能量
-      if (dealt > 0 && source && target.kind === 'hero' && target.alive && target.side !== source.side) this._gainEnergy(target, 5);
+      if (!opts.combo && broke) this._signal(target, 'shield', ev);
+      if (!opts.combo && dealt > 0 && source && target.kind === 'hero' && target.alive && target.side !== source.side) this._gainEnergy(target, 5);
       // 护盾击破反震（不递归触发）
       if (broke && target.alive && target.stats.shieldBurstPct > 0 && !opts.noBurst) {
         const burst = absorbed * target.stats.shieldBurstPct;
@@ -827,6 +1063,7 @@
       // 闪避
       if (opts.canDodge !== false && target.stats.dodgePct > 0 && this.rand() < target.stats.dodgePct) {
         if (ev) ev.push({ type: 'dodge', target: target.uid, source: attacker.uid, at: t });
+        this._signal(target, 'dodge', ev);
         if (target.stats.dodgeHealPct > 0) this.healUnit(target, target.maxHp * target.stats.dodgeHealPct, target, 'dodge', ev);
         if (target.stats.dodgeShieldPct > 0) this.gainShield(target, target.maxHp * target.stats.dodgeShieldPct, ev, 'dodge');
         return { dodged: true, dealt: 0, crit: false };
@@ -835,11 +1072,21 @@
       let m = opts.flatOverride != null ? 0 : this._conditionalMult(attacker, target, mult, opts);
       let raw = opts.flatOverride != null ? opts.flatOverride : attacker.stats.atk * m;
       let crit = false;
-      if (opts.canCrit !== false && st.critRate > 0 && this.rand() < st.critRate) {
+      const empower = cat === 'basic' && attacker.combo && attacker.combo.pending ? attacker.combo.second : null;
+      const retaliate = cat === 'basic' && target.combo && target.combo.pending && target.combo.second === 'counter';
+      if (empower === 'crit') {
+        attacker.combo.pending = false;
+        attacker.combo.amount = 1;
+      }
+      if ((opts.canCrit !== false && st.critRate > 0 && this.rand() < st.critRate) || empower === 'crit') {
         crit = true;
         attacker.critCount++;
         raw *= st.critDmg;
         if (st.critEnergy > 0) this._gainEnergy(attacker, st.critEnergy);
+      }
+      if (cat==='basic' && (attacker.mealReady || attacker.rewindReady)) {
+        raw += st.atk * ((attacker.mealReady||0) + (attacker.rewindReady||0));
+        attacker.mealReady=attacker.rewindReady=0;
       }
       if (opts.bonusFlat) raw += opts.bonusFlat;
       if (opts.category === 'basic' && st.shieldDamagePct > 0) raw += attacker.shield * st.shieldDamagePct;
@@ -847,7 +1094,7 @@
 
       if (ev) ev.push({ type: 'strike', source: attacker.uid, target: target.uid, category: cat, crit, label: opts.label || '', at: t });
       const armorPen = crit ? MECH.critArmorPen : 0; // 暴击无视 25% 护甲
-      const res = this.applyDamage(attacker, target, raw, { category: cat, crit, label: opts.label || '', noBurst: opts.noBurst, armorPen }, ev);
+      const res = this.applyDamage(attacker, target, raw, { category: cat, crit, label: opts.label || '', noBurst: opts.noBurst, armorPen, direct:cat !== 'burst' }, ev);
       // 暴击或连击附带减疗（数秒），克回复
       if (res.dealt > 0 && target.alive && (crit || cat === 'extra')) {
         target.antiHealUntil = Math.max(target.antiHealUntil, t + MECH.healCutDur);
@@ -892,6 +1139,40 @@
           }
         }
       }
+      if (cat === 'basic' && res.dealt > 0) {
+        if (attacker.kind === 'hero') {
+          this._signal(attacker, 'basic', ev);
+          if (crit) this._signal(attacker, 'crit', ev);
+        } else if (attacker.summonType === 'butterfly') {
+          const owner = this.unit(attacker.ownerUid);
+          if (attacker.linkFrom == null) this._signal(owner, 'summon', ev);
+          else if (t >= attacker.linkFrom && owner && owner.combo) owner.combo.amount += res.dealt;
+        }
+        if (attacker.linkFrom == null || t < attacker.linkFrom) this._signal(target, 'counter', ev);
+        if (retaliate && target.hp > 0 && attacker.hp > 0 && target.alive && attacker.alive) {
+          target.combo.pending = false;
+          this._comboDamage(target, attacker, target.stats.atk * 0.75, 'counter', ev);
+        }
+        if ((empower === 'basic' || empower === 'econ') && attacker.alive && attacker.hp > 0) {
+          attacker.combo.pending = false;
+          const mult = empower === 'basic' ? 0.60 : 0.20 * Math.min(3, Math.floor(attacker.gold / 10));
+          this._comboDamage(attacker, target, attacker.stats.atk * mult, 'extra', ev);
+        }
+      }
+      if (attacker.combo?.main === 'hunt' && attacker.combo.at == null && target.kind === 'hero'
+          && res.dealt > 0 && ['basic','extra','ult'].includes(cat)) {
+        if (target.hp <= 0) attacker.combo.lethalHit = true;
+        else if (target.hp <= target.maxHp * .5 && attacker.hp <= 0) attacker.combo.fellOnHit = true;
+      }
+      if (attacker.kind==='hero' && attacker.alive && attacker.hp>0 && target.alive && target.hp>0
+          && target.hp<=target.maxHp*.5 && res.dealt>0 && ['basic','extra','ult'].includes(cat)) {
+        if (target.kind==='hero') this._signal(attacker,'hunt',ev);
+        if (st.huntStrike && target.alive && !target.hunted) {
+          target.hunted = true;
+          this._status(ev,'hunt',target,attacker);
+          this._strike(attacker,target,st.huntStrike,{category:'hunt',canCrit:false,canDodge:false,noCounter:true,label:'半血追击'},ev);
+        }
+      }
       // 死亡处理（主目标；反伤可能已处理攻击方）
       if (target.hp <= 0) this._handleDeath(target, attacker, ev);
       if (attacker.hp <= 0) this._handleDeath(attacker, target, ev);
@@ -903,7 +1184,8 @@
       const t = this.time;
       if (u.reviveLeft > 0) {
         u.reviveLeft--;
-        u.hp = Math.max(1, Math.round(u.maxHp * u.stats.revivePct));
+        if (u.comboTicks) u.comboTicks = u.comboTicks.filter(fx => fx.owner === u);
+        u.hp = clamp(Math.round(u.maxHp * u.stats.revivePct), 1, u.maxHp);
         u.poison = null; u.burn = null; u.frozenUntil = 0; u.freezeImmuneUntil = t + 1.5;
         if (ev) ev.push({ type: 'revive', target: u.uid, hp: u.hp, at: t });
         return;
@@ -941,6 +1223,47 @@
     }
 
     /* ---------- 普攻 ---------- */
+    _charge(u, n, target, ev) {
+      if (!u.alive || !u.stats.boltPct || !n) return;
+      u.charges = (u.charges || 0) + n;
+      while (u.charges >= 3 && u.alive) {
+        u.charges -= 3;
+        if (!target || !target.alive) target = this.chooseTarget(u, ev);
+        if (!target) break;
+        this._status(ev, 'thunder', target, u);
+        this._signal(u, 'thunder', ev);
+        const opts = {category:'thunder',canCrit:false,canDodge:false,noCounter:true,label:'落雷'};
+        this._strike(u, target, u.stats.boltPct, opts, ev);
+        if (u.stats.boltArc > 0) for (const x of this.units) {
+          if (x !== target && x.side !== u.side && x.alive && u.alive) {
+            this._strike(u, x, u.stats.boltPct * Math.min(1, u.stats.boltArc), opts, ev);
+          }
+        }
+      }
+    }
+
+    _tickSchool(u, t, ev) {
+      const st = u.stats;
+      if (u.nextMeal && t + 1e-8 >= u.nextMeal) {
+        u.nextMeal += 3;
+        this._status(ev, 'food', u, u);
+        this._signal(u, 'food', ev);
+        if (st.mealHeal) this.healUnit(u,u.maxHp*st.mealHeal,u,'food',ev);
+        if (st.mealShield) this.gainShield(u,u.maxHp*st.mealShield,ev,'food');
+        if (st.mealEnergy) this._gainEnergy(u,st.mealEnergy);
+        u.mealReady = st.mealHit;
+      }
+      if (u.nextRewind && t + 1e-8 >= u.nextRewind) {
+        u.nextRewind += 4;
+        const amount = (u.rewindLoss || 0) * Math.min(.60,st.rewind);
+        u.rewindLoss = 0;
+        if (amount > 0 && this.healUnit(u,amount,u,'time',ev) > 0) {
+          u.rewindReady = st.rewindAtk;
+          this._status(ev,'time',u,u);
+          this._signal(u,'time',ev);
+        }
+      }
+    }
     basicAttack(attacker, ev) {
       const t = this.time;
       const st = attacker.stats;
@@ -951,6 +1274,8 @@
       const first = n === 1;
       // 普攻本身（可暴击、受普攻加成）
       const res = this._strike(attacker, target, 1, { category: 'basic', first, label: '' }, ev);
+      if (!attacker.alive) return;
+      if (attacker.kind==='hero' && res && res.dealt>0 && st.boltPct) this._charge(attacker,1,target,ev);
       if (!attacker.alive) return;
       // 灼烧不可被闪避：普攻被闪避时，灼烧仍然挂上
       if (res && res.dodged && target && target.alive && st.burnStacks > 0 && st.burnDps > 0) {
@@ -1021,6 +1346,7 @@
     castUlt(u, ev) {
       const st = u.stats;
       const t = this.time;
+      if (u.firstUltAt == null) u.firstUltAt = t;
       const hero = HERO_BY_ID[u.heroId];
       const up = 1 + (st.ultPowerPct || 0);
       u.energy = 0;
@@ -1126,6 +1452,9 @@
       }
       // 通用大招召唤 / 回血 / 护盾
       if (u.alive) {
+        this._signal(u, 'ult', ev);
+        if (st.boltUlt) this._charge(u,st.boltUlt,null,ev);
+        if (!u.alive) return;
         const n = Math.round(st.summonOnUlt || 0);
         for (let i = 0; i < n; i++) this.spawnSummon(u, 'butterfly', ev);
         if (st.healOnUltPct > 0) this.healUnit(u, u.maxHp * st.healOnUltPct, u, 'ultHeal', ev);
@@ -1144,6 +1473,12 @@
 
     /* ---------- 回合推进 ---------- */
     step(dt, silent) {
+      const events = this._step(dt,silent);
+      if (this.trial && !this.finished) this.trial.after(events);
+      return events;
+    }
+
+    _step(dt, silent) {
       const ev = silent ? null : [];
       if (this.finished) return ev;
       this.time += dt;
@@ -1163,10 +1498,13 @@
       }
       if (this._checkFinish(ev)) return ev;
 
+      if (this.hasComboTicks) this._tickCombos(ev);
       // 3) 回复、持续伤害
       for (let i = 0; i < this.units.length; i++) {
         const u = this.units[i];
         if (!u.alive) continue;
+        if (u.nextMeal || u.nextRewind) this._tickSchool(u,t,ev);
+        if (u.combo && u.combo.main === 'econ' && u.gold >= 10 && u.combo.at == null) this._signal(u, 'econ', ev, t);
         // 回复
         if (u.stats.regenPct > 0) {
           let guard = 0;
@@ -1212,13 +1550,7 @@
         const u = singleReady;
         if (u.frozenUntil > t) { u.nextAttackAt = u.frozenUntil + 0.02; }
         else if (!(u.kind === 'summon' && u.expiresAt <= t)) {
-          if (u.kind === 'hero' && u.energy >= 100) {
-            this.castUlt(u, ev);
-            if (u.alive) u.nextAttackAt = t + this._intervalOf(u) * 0.8;
-          } else {
-            this.basicAttack(u, ev);
-            if (u.alive) u.nextAttackAt = t + this._intervalOf(u);
-          }
+          this._act(u, ev);
           this._checkFinish(ev);
         }
       } else if (readyCount > 1) {
@@ -1228,13 +1560,7 @@
           if (!u.alive || u.nextAttackAt > t) continue;
           if (u.frozenUntil > t) { u.nextAttackAt = u.frozenUntil + 0.02; continue; }
           if (u.kind === 'summon' && u.expiresAt <= t) continue;
-          if (u.kind === 'hero' && u.energy >= 100) {
-            this.castUlt(u, ev);
-            if (u.alive) u.nextAttackAt = t + this._intervalOf(u) * 0.8;
-          } else {
-            this.basicAttack(u, ev);
-            if (u.alive) u.nextAttackAt = t + this._intervalOf(u);
-          }
+          this._act(u, ev);
           if (this._checkFinish(ev)) break;
         }
       }
@@ -1268,6 +1594,9 @@
 
     _finish(winner, ev) {
       if (this.finished) return;
+      if (this.trial && this.trial.boss) {
+        winner = this.trial.hero.alive && this.trial.foes.every(u=>!u.alive) ? 'left' : 'right';
+      }
       this.finished = true;
       this.winner = winner;
       const sideInfo = (side) => {
@@ -1283,6 +1612,8 @@
           heroHp: hero ? Math.round(hero.hp) : 0, heroMaxHp: hero ? hero.maxHp : 0,
           heroShield: hero ? Math.round(hero.shield) : 0,
           survived: hero ? hero.alive : false,
+          firstUltAt: hero?.firstUltAt == null ? null : round1(hero.firstUltAt),
+          combo: comboReport(hero?.combo, this.units.find(u => u.kind === 'hero' && u.side !== side)),
           breakdown: reconcileBreakdown(bd, damage),
           breakdownRaw,
         };
@@ -1296,6 +1627,10 @@
         sudden: !!this.sudden, timedOut: !!this.timedOut, endReason: this.timedOut ? 'timeout' : 'ko',
         rightDead,
       };
+      if (this.trial) {
+        this.result.trial = { ...this.trial.award(), stats:{...this.trial.stats}, seed:this.seed, round:this.round,
+          enemies:this.trial.foes.map(u=>({id:u.mobId,hp:u.hp,maxHp:u.maxHp})) };
+      }
       if (ev) ev.push({ type: 'end', winner, at: this.time, result: this.result });
     }
   }
@@ -1312,8 +1647,9 @@
   }
 
   G.ENGINE = {
-    STEP_DT, makeRng, randSeed, clamp, blankMods, addFx, talentMods,
+    STEP_DT, makeRng, randSeed, clamp, blankMods, addFx, talentMods, reconcileBreakdown,
     computeStats, computeMeta, getSynergies, archCounts, overflowFor, MECH,
+    comboFor, comboSummary,
     drawCost, lossDamage, pveGold, interestFor, makeMobWave, makeHeroSpec,
     Battle, simulateBattle,
   };

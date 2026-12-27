@@ -10,6 +10,8 @@
   const $screen = document.getElementById('screen');
   const $toast = document.getElementById('toast');
   const $modal = document.getElementById('modal-root');
+  const $sound = document.getElementById('sound-settings');
+  const $music = document.getElementById('music-track');
 
   let view = 'menu';        // 'menu' | 'run'
   let selectedHero = 'chatgpt';
@@ -27,6 +29,7 @@
   let pendingReveal = false;
   let uiBusy = false;
   let simTimer = 0;
+  let storageWarned = false;
 
   const STYLE_NAME = { follow: '跟抢型', avoid: '错峰型', counter: '克制型' };
   const WHY_NAME = { '玩家': '自己选的', '偏爱': '按角色偏爱', '副修': '顺手补副修', '跟抢': '看别人选也跟着抢', '转系': '避开同行转系', '抓克制': '盯着热门抓克制', '补位': '挑个冷门补位' };
@@ -47,6 +50,24 @@
   function portrait(heroId) {
     return 'assets/portraits/' + heroId + '.jpg?v=46';
   }
+  // 只有选角背景和最终结算使用大图。头像、选手详情和擂台沿用像素素材。
+  function keyArt(heroId, pose) {
+    return 'assets/key-art/' + heroId + '-' + pose + '.webp';
+  }
+  const finishPoses = {
+    1: ['first', '冠军'], 2: ['second', '亚军'], 3: ['third', '季军'], 4: ['fourth', '殿军'],
+  };
+  // 依次对应亚军、季军、殿军。首名和未进前四沿用原有个人台词。
+  const finishLines = {
+    chatgpt: ['还差一步。我想再算一遍。', '第三名。这个答案我喜欢。', '刚好前四，推演成功。'],
+    claude: ['银牌收下了，申诉书先留着。', '第三名，条款里写得清清楚楚。', '守住前四，可以休庭了。'],
+    deepseek: ['银牌到手，下次加个鸡腿。', '铜牌一枚，开饭！', '赶上前四，也赶上饭点了。'],
+    gemini: ['离舞台中央就差一步喵。', '第三名也有安可喵！', '前四！听到你们的应援啦！'],
+    grok: ['差一斧。下次可别眨眼。', '铜牌挺沉，合我手感！', '挤进前四了，痛快！'],
+    kimi: ['银牌的颜色，正好配月光。', '第三名，吹一首轻快的吧。', '最后一个音，恰好赶上了。'],
+    minimax: ['下次，把副歌再升一个调。', '第三名！听见我的回声了吗？', '呼，唱进前四啦！'],
+    qwen: ['银色也衬我的蝴蝶。', '铜牌归我，掌声分给蝶儿们。', '前四到手，蝶儿们回家啦。'],
+  };
   function avatar(heroId) {
     return 'assets/avatars/' + heroId + '.webp?v=47';
   }
@@ -71,6 +92,8 @@
   function sumStars(p) { return Object.keys(p.cards).reduce((s, id) => s + (p.cards[id] || 0), 0); }
   function cardCount(p) { return Object.keys(p.cards).length; }
   function rarColor(r) { return (D.RARITY[r] || D.RARITY.C).color; }
+  const skillColor=c=>C.legacy?rarColor(c.rarity):D.GRADE_COLORS[c.grade];
+  const skillGrade=c=>C.legacy?RARITY_NAME[c.rarity]:c.grade;
   function isActiveRun() { return !!(GAME.run && GAME.run.phase !== 'result'); }
   function playerTier(arch) { return GAME.tierFor(arch, E.archCounts(GAME.loadoutForPlayer())[arch] || 0); }
   function counterLine(archId) {
@@ -114,6 +137,7 @@
   function closeModal() {
     if (!modalOpen) { $modal.innerHTML = ''; return; }
     modalOpen = false;
+    if (C.legacy && BV.active)BV.setPaused(false);
     const mask = $modal.querySelector('.modal-mask');
     if (!mask) { $modal.innerHTML = ''; return; }
     mask.classList.add('closing');
@@ -125,6 +149,63 @@
     el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
     setTimeout(() => el.classList.remove(cls), ms || 260);
   }
+
+  /* ---------------- 声音设置 ---------------- */
+  function soundButtons() {
+    const off = SFX.muted(), label = off ? '开启声音' : '全部静音';
+    return '<div class="tb-audio"><button class="tb-sound' + (off ? ' off' : '') +
+      '" data-action="toggle-sound" aria-label="' + label + '" title="' + label + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>' +
+      '<path class="waves" d="M16 8q3.5 4 0 8M19 5q6 7 0 14"/><path class="cross" d="m16 9 6 6m-6 0 6-6"/></svg></button>' +
+      '<button data-action="sound-settings" aria-label="声音设置" aria-haspopup="dialog" title="声音设置">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/>' +
+      '<circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg></button></div>';
+  }
+  function refreshSound() {
+    const off = SFX.muted(), label = off ? '开启声音' : '全部静音';
+    const button = $top.querySelector('.tb-sound');
+    button.classList.toggle('off', off);
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    $sound.querySelector('#sound-mute').textContent = label;
+    $sound.querySelector('#sound-state').textContent = off ? '已静音' : '';
+    $sound.querySelectorAll('[data-volume]').forEach(input => {
+      const level = SFX.volume(input.dataset.volume);
+      input.value = level;
+      $sound.querySelector('output[for="' + input.id + '"]').value = level + '%';
+    });
+  }
+  function toggleSound() {
+    SFX.toggle();
+    refreshSound();
+  }
+  function openSoundSettings() {
+    $music.replaceChildren(new Option('随场景切换 · ' + SFX.titles[SFX.scene], 'auto'));
+    for (const [id, title] of Object.entries(SFX.titles)) {
+      $music.add(new Option('固定播放 · ' + title, id, false, GAME.meta.musicTrack === id));
+    }
+    refreshSound();
+    const battle = BV.active;
+    if (battle && !battle.paused) {
+      BV.setPaused(true);
+      $sound.addEventListener('close', () => {
+        if (BV.active === battle) BV.setPaused(false);
+      }, { once: true });
+    }
+    $sound.showModal();
+  }
+  $sound.querySelector('#sound-mute').onclick = toggleSound;
+  $sound.onclick = e => { if (e.target === $sound) $sound.close(); };
+  $sound.oninput = e => {
+    const key = e.target.dataset.volume;
+    if (!key) return;
+    SFX.setVolume(key, e.target.valueAsNumber);
+    refreshSound();
+  };
+  $sound.onchange = e => {
+    if (e.target === $music) SFX.chooseTrack($music.value);
+    if (e.target.dataset.volume === 'sfxVolume') SFX.play('select');
+  };
 
   /* ---------------- 顶栏 ---------------- */
   function topbarHtml() {
@@ -140,14 +221,14 @@
     } else {
       h += '<span class="tb-spacer"></span>';
     }
-    h += '<button class="tb-rules-btn" data-action="open-rules">玩法</button>';
-    h += '<button class="tb-sound' + (GAME.meta.muted ? ' off' : '') + '" data-action="toggle-sound" aria-label="音效开关">' + (GAME.meta.muted ? '静' : '♪') + '</button>';
+    h += '<button class="tb-rules-btn" data-action="open-rules">攻略</button>';
+    h += soundButtons();
     if (inRun) {
       h += '<div class="round-pips">';
       for (let i = 1; i <= C.maxRounds; i++) {
         const cls = i < run.round ? 'done' : (i === run.round ? 'now' : '');
         const tag = C.pveRounds.indexOf(i) >= 0 ? '试炼' : '对战';
-        h += '<span class="pip ' + cls + '" title="第' + i + '轮 · ' + tag + '"></span>';
+        h += '<span class="pip ' + (tag==='试炼'?'trial53 ':'') + cls + '" title="第' + i + '轮 · ' + tag + '"></span>';
       }
       h += '</div>';
     }
@@ -157,45 +238,50 @@
   /* ---------------- 菜单 / 选角 ---------------- */
   function renderMenu() {
     const hero = D.HERO_BY_ID[selectedHero] || D.HEROES[0];
-    const run = GAME.run;
-    let h = '<div class="menu">';
-    h += '<div class="menu-intro">'
-      + '<div class="menu-kicker">千灯夜市 · 八人抢流派自走棋</div>'
-      + '<h1>挑一位选手，入场斗灯</h1>'
-      + '<p class="only-tall">' + C.maxRounds + ' 轮淘汰赛：抢流派、凑羁绊、逛夜市。第 ' + C.pveRounds.join(' / ') + ' 轮打小怪爆卡掉宝，活到最后就赢。</p>'
-      + '</div>';
-
-    if (isActiveRun()) {
-      const P = run.players[0];
-      h += '<div class="continue-card"><div class="cc-art"><img src="' + portrait(P.heroId) + '" alt=""></div>'
-        + '<div class="cc-body"><div class="cc-eyebrow">上一局还没打完</div><div class="cc-title">' + esc(heroOf(P).name) + ' · 第 ' + run.round + ' / ' + C.maxRounds + ' 轮</div>'
-        + '<div class="cc-sub">' + phaseLabel(run.phase) + ' · 生命 ' + Math.max(0, P.hp) + '/' + P.maxHp + ' · ' + P.gold + ' 金币</div></div>'
-        + '<button class="btn small gold" data-action="continue-run">继续</button></div>';
-    }
-
-    h += '<div class="menu-sec-head"><h2>选一位选手</h2><span>8 位选手 · 点「详情」看人设与技能</span></div>';
-    h += '<div class="hero-grid">';
-    D.HEROES.forEach((x) => {
-      const sel = x.id === selectedHero;
-      h += '<button class="hero-card' + (sel ? ' selected' : '') + '" data-action="select-hero" data-hero="' + x.id + '">'
-        + '<span class="hc-art"><img src="' + portrait(x.id) + '" alt=""></span>'
-        + '<span class="hc-name">' + esc(x.name) + '</span>'
-        + '<span class="hc-tag">' + esc(x.nick) + '</span>'
-        + '<span class="hc-check">✓</span></button>';
+    const run = GAME.run, resume = isActiveRun();
+    const roster = D.HEROES.map(x =>
+      '<button class="pick53" data-action="select-hero" data-hero="'+x.id+'" aria-pressed="'+(x===hero)+'" style="--pick:'+x.color+'">'+
+      '<img src="'+avatar(x.id)+'" alt=""><span>'+esc(x.name)+'</span></button>').join('');
+    const art = keyArt(hero.id, 'ready');
+    return '<div class="home53">'+
+      '<div class="spot53" style="--art:url('+art+')"><img src="'+art+'" alt="'+esc(hero.nick)+' · 战前" fetchpriority="high">'+
+        '<div class="season53">千灯夜市 <b>✦</b> 八人擂台</div>'+
+        '<div class="intro53"><span>'+esc(hero.job)+'　/　'+esc(hero.nick)+'</span>'+
+        '<h1>'+esc(hero.name)+'</h1><p>“'+esc(hero.quote)+'”</p></div></div>'+
+      '<div class="lobby53"><button data-action="hero-detail" class="talent53"><span><small>天赋</small>'+esc(hero.talent.name)+'</span><span><small>大招</small>'+esc(hero.ult.name)+'</span><b>详情 ›</b></button>'+
+      '<div class="picks53">'+roster+'</div>'+
+      '<nav class="links53"><a href="practice.html">新手演练</a><button data-action="open-guide" data-tab="skills">技能图鉴</button><button data-action="open-guide" data-tab="trials">首领攻略</button></nav>'+
+      (resume?'<div class="resume53"><button class="launch53" data-action="continue-run">继续 · '+esc(heroOf(run.players[0]).name)+'　<small>第 '+run.round+' 轮 / '+C.maxRounds+'</small></button><button class="new53" data-action="start-run">新开一局</button></div>':
+        '<button class="launch53" data-action="start-run">开始乱斗　<small>选取本局流派 →</small></button>')+
+      '<div class="save53">'+(GAME.storageBroken?'本机存储不可用，刷新会丢失进度':resume?phaseLabel(run.phase)+' · 进度已保存在本机':'每局开放 8 系　✦　最多 16 轮　✦　自动存档')+'</div></div></div>';
+  }
+  function visitStall(id) {
+    if (!GAME.onStall(id) || GAME.run.drawOffer) return;
+    shopTab = 'stock';
+    render();
+    const index = GAME.run.shop.items.findIndex(it => it.id === id && !it.sold);
+    const target = $screen.querySelector('.stock-buy[data-index="'+index+'"]')?.closest('.stock-item');
+    target?.scrollIntoView({block:'nearest'});
+    if (target) target.classList.add('found58');
+  }
+  function guide(tab, arch, confirm, round, lamp) {
+    const run = view==='run' ? GAME.run : null;
+    if (C.legacy && run) { BV.setPaused(true); openRules(0); return; }
+    closeModal();
+    G.GUIDE.open({
+      run, tab, arch, confirm, round, lamp, visitStall,
+      notify: (msg,changed,mode)=>{
+        if(changed){
+          if(mode==='fate'){ shopTab='draw'; pendingReveal=true; SFX.play('draw'); }
+          else SFX.play('upgrade');
+          render({keepScroll:true});
+        }
+        if(msg)toast(msg);
+      },
+      back: run && run.phase!=='result' && !BV.active ? ()=>{
+        GAME.saveRun(); view='menu'; render();
+      } : null,
     });
-    h += '</div>';
-
-    h += '<div class="pick-bar">'
-      + '<div class="pb-art"><img src="' + portrait(hero.id) + '" alt=""></div>'
-      + '<div class="pb-body"><div class="pb-name">' + esc(hero.name) + '<span>' + esc(hero.nick) + '</span></div>'
-      + '<div class="pb-sub">' + esc(hero.job) + ' · 大招「' + esc(hero.ult.name) + '」</div>'
-      + '<div class="pb-quote">“' + esc(hero.quote) + '”</div></div>'
-      + '<button class="btn small" data-action="hero-detail">详情</button></div>';
-
-    h += '<div class="menu-cta"><button class="btn primary big" data-action="start-run">开始乱斗 · 带 ' + esc(hero.name) + ' 入场</button>'
-      + '<div class="footnote">' + (GAME.storageBroken ? '浏览器禁用了本地存储，刷新后进度会丢。' : '进度自动保存在本机浏览器，刷新不丢。') + '</div></div>';
-    h += '</div>';
-    return h;
   }
   function openHeroModal(heroId) {
     const hero = D.HERO_BY_ID[heroId] || D.HEROES[0];
@@ -244,7 +330,7 @@
     const turnDone = draft.order[draft.step] !== 0;
 
     let h = '<div class="screen-pad draft-screen fit">';
-    h += '<div class="stage-head compact"><div class="eyebrow">开市立派 · 八人抢流派</div><div class="title">认领你的主修流派</div>'
+    h += '<div class="stage-head compact"><div class="eyebrow">开市立派 · 八人抢流派</div><div class="title">选择主修'+(C.legacy?'':'<button class="see53" data-action="open-guide" data-tab="skills">本局技能树 ›</button>')+'</div>'
       + '<p class="lead only-tall">八个流派共用同一副牌池：同行越多越容易互相卡牌；也可以避开人堆，或者抓热门流派的克星。</p></div>';
 
     h += '<div class="draft-tip slim"><div class="dt-row"><b>你的选手：' + esc(hero.name) + ' · ' + esc(hero.nick) + '</b>'
@@ -260,7 +346,7 @@
       const ps = pickers[archId] || [];
       const n = ps.length;
       const c = counterLine(archId);
-      const total = D.CARDS.filter((x) => x.arch === archId).reduce((s, x) => s + (C.poolCopies[x.rarity] || 0), 0);
+      const total = GAME.activeCards(archId).reduce((s, x) => s + (C.poolCopies[x.rarity] || 0), 0);
       const early = D.CARDS.filter((x) => x.arch === archId && x.unlock <= 1).reduce((s, x) => s + (C.poolCopies[x.rarity] || 0), 0);
       let pickHtml = '';
       if (n) {
@@ -274,7 +360,7 @@
         + '<div class="dc-counter">克制：' + esc(c.beats) + ' · 被克：' + esc(c.weak) + '</div>'
         + '<div class="dc-meta"><span>克 <b>' + esc(c.beats) + '</b></span><span>被克 <b>' + esc(c.weak) + '</b></span></div>'
         + '<div class="dc-picks">' + pickHtml + '</div>'
-        + '<div class="dc-pool">牌池 ' + total + '（首轮 ' + early + '）</div>'
+        + '<div class="dc-pool">'+(C.legacy?'牌池 ' + total + '（首轮 ' + early + '）':'<b>UR</b> '+esc(GAME.finaleOf(archId).name))+'</div>'
         + '</button>';
     });
     h += '</div>';
@@ -293,6 +379,13 @@
     h += '<div class="stage-head compact"><div class="eyebrow">立派完成 · 八人各就各位</div><div class="title">本届流派认领结果</div>'
       + '<p class="lead only-tall">' + esc(hero.name) + ' 的主修是 <b>' + esc(archOf(P.mainArch).name) + '</b>' + (P.secondArch ? '，副修 <b>' + esc(archOf(P.secondArch).name) + '</b>' : '') + '。同一个流派的选手会一起消耗共用牌池，也会互相抢升星。</p></div>';
 
+    if (!C.legacy) {
+      const choices = run.opened.filter(a=>a!==P.mainArch).map(a=>
+        '<option value="'+a+'"'+(P.secondArch===a?' selected':'')+'>'+esc(archOf(a).name)+' · '+esc(GAME.finaleOf(a).name)+'</option>').join('');
+      h += '<section class="second53"><label><b>'+esc(archOf(P.mainArch).name)+' × 副修</b><select id="start-second" aria-label="初始副修">'+choices+'</select></label>'+
+        '<button data-action="open-guide" data-tab="build">合招预览 ›</button>'+
+        '<p>'+esc(D.comboTrigger(P.mainArch))+' · '+esc(D.COMBO[P.secondArch].effect)+'</p></section>';
+    }
     h += '<div class="list-card draft-result">';
     ordered.forEach((p, i) => {
       const n = crowd[p.mainArch] || 0;
@@ -311,7 +404,7 @@
     h += '</div>';
 
     const rivals = GAME.rivalsOf(P.mainArch).filter((p) => !p.isPlayer);
-    h += '<div class="draft-tip slim"><div class="dt-row"><b>你的主修：' + esc(archOf(P.mainArch).name) + '</b><span class="dt-style">克制 ' + esc(counterLine(P.mainArch).beats) + ' · 被克 ' + esc(counterLine(P.mainArch).weak) + '</span></div>'
+    if (C.legacy) h += '<div class="draft-tip slim"><div class="dt-row"><b>你的主修：' + esc(archOf(P.mainArch).name) + '</b><span class="dt-style">克制 ' + esc(counterLine(P.mainArch).beats) + ' · 被克 ' + esc(counterLine(P.mainArch).weak) + '</span></div>'
       + '<div class="dt-quip">' + (rivals.length ? '同行：' + rivals.map((p) => esc(p.name)).join('、') + '——牌池会互相卡，注意抢关键牌或抓克制。' : '这个流派只有你认领，牌池宽松，可以放心凑羁绊。') + '</div></div>';
 
     h += '<div class="menu-cta"><button class="btn primary big" data-action="finish-draft">进入第 1 轮 · 逛夜市 →</button>'
@@ -323,6 +416,17 @@
   /* ---------------- 宝物 ---------------- */
   function dropBarHtml(drops) {
     if (!drops) return '';
+    const receipt = GAME.run.lastPve;
+    if(receipt?.score) {
+      const s=receipt.score;
+      const lines = drops.cards.map(c=>'<span class="db-chip card" style="--ac:'+archOf(c.arch).color+'">'+c.grade+' <b>'+esc(c.name)+'</b> '+c.star+'★</span>');
+      if(drops.chest)lines.push('<span>额外箱 · '+(drops.chest==='card'?'技能 ×1':'+2 金')+'</span>');
+      if(drops.fallback)lines.push('<span>缺货折现 '+(drops.fallback*2)+' 金</span>');
+      return '<button class="drop-bar reward53" data-action="open-guide" data-tab="trials">'+
+        '<b>怪物余血 '+esc(GAME.hpLabel(s))+' · '+G.TRIALS.labels[s.stage]+'</b>'+
+        '<strong>共 +'+(receipt.gold+drops.gold)+' 金 · '+drops.cards.length+' 张 ›</strong>'+
+        (lines.length?'<div>'+lines.join('')+'</div>':'')+'</button>';
+    }
     const dc = drops.cards || [], dt = drops.treasures || [];
     const anyDrop = dc.length || drops.gold || dt.length;
     let h = '<div class="drop-bar' + (anyDrop ? '' : ' empty') + '"><span class="db-title">小怪掉落</span>';
@@ -344,9 +448,9 @@
     const run = GAME.run, P = run.players[0], lp = run.lastPve || {};
     let h = '<div class="screen-pad fit treasure-screen">';
     h += '<div class="stage-head compact"><div class="eyebrow">第 ' + run.round + ' 轮 · 试炼掉落</div>'
-      + '<div class="stage-title-row"><div><div class="title">挑一件宝物</div><p class="lead only-tall">打赢试炼小怪，三选一带走一件。</p></div>'
+      + '<div class="stage-title-row"><div><div class="title">挑一件宝物</div><p class="lead only-tall">清场奖励 · 选择一件带上擂台。</p></div>'
       + '<span class="gold-badge"><span class="coin"></span>' + P.gold + '</span></div></div>';
-    h += '<div class="treasure-gain"><span class="gold-gain">试炼胜利 +' + (lp.gold || 0) + ' 金币</span>'
+    h += '<div class="treasure-gain"><span class="gold-gain">'+(lp.score?'清场保底':'试炼胜利')+' +' + (lp.gold || 0) + ' 金币</span>'
       + (lp.duration ? '<span class="mini-chip">用时 <b>' + Number(lp.duration).toFixed(1) + 's</b></span>' : '')
       + '<span class="mini-chip">造成伤害 <b>' + (lp.damage || 0) + '</b></span></div>';
     const drops = lp.drops || null;
@@ -369,20 +473,56 @@
   }
 
   /* ---------------- 商店 ---------------- */
+  // 预告优先提示缺少的触发来源、实际封顶和本次可达的里程碑，预览不占库存。
+  function offerHint(c,old) {
+    if(C.legacy||old>=D.MAX_STAR)return '';
+    const p=GAME.run.players[0], next=old+1;
+    const ld={...GAME.loadoutForPlayer(),cards:{...p.cards,[c.id]:next}};
+    const stats=E.computeStats(ld);
+    const fx=c.fx(next);
+    const changes=[];
+    if(fx.summonDmgPct&&!stats.hasSummon)changes.push('先补召唤来源');
+    if(fx.shatterPct&&!stats.freezeChance&&p.heroId!=='chatgpt')changes.push('需要冻结来源');
+    if(fx.shieldDamagePct && !(stats.startShieldPct||stats.shieldOnUltPct||stats.mealShield||stats.shieldOnAttackTriggers.length||stats.dodgeShieldPct||stats.critShieldTriggers.length||stats.overhealShieldPct))
+      changes.push('需要护盾来源');
+    const limits={dodgePct:['闪避',.27],critRate:['暴击',.85],armorPct:['减伤',.65],freezeChance:['冻结',.52]};
+    for(const [k,[label,cap]] of Object.entries(limits)){
+      if(!fx[k]||stats[k]<cap)continue;
+      const delta=Math.max(0,stats[k]-E.computeStats(p)[k]);
+      if(delta+1e-8<fx[k]-(old?c.fx(old)[k]||0:0))
+        changes.push(label+(delta?'实际 +'+Number((100*delta).toFixed(2))+'%':'已达上限'));
+    }
+    const combo=GAME.comboOf(p);
+    if(!combo?.ready && E.comboFor(ld,p.mainArch,p.secondArch,GAME.run.round)?.ready)changes.push('合招就绪');
+    if(c.arch!=='neutral'){
+      const count=E.archCounts(ld)[c.arch];
+      const step=D.SYNERGIES[c.arch].steps.find(s=>s.need===count);
+      if(!old&&step)changes.push('激活「'+step.name+'」');
+      if(E.overflowFor(ld,c.arch).maxed&&!E.overflowFor(p,c.arch).maxed)changes.push('满阶觉醒');
+      if(!changes.length && !old && p.archPrefs.includes(c.arch)){
+        const role=p.mainArch===c.arch?'主修':'副修';
+        changes.push(GAME.fatePending()?role+'新技能':role+'第 '+count+' 种');
+      }
+    }
+    return changes.length?'<span class="nudge53">'+esc(changes.join(' · '))+'</span>':'';
+  }
+
   function offerCardHtml(id, oldStar, action, extra, flip) {
     const c = D.CARD_BY_ID[id];
     if (!c) return '';
     const next = Math.min(D.MAX_STAR, (oldStar || 0) + 1);
     const up = oldStar > 0;
     const a = archOf(c.arch);
-    return '<button class="offer-card' + (flip ? ' flip' : '') + '" data-action="' + action + '" data-id="' + id + '"' + (extra || '') + ' style="--rc:' + rarColor(c.rarity) + '">'
+    return '<button class="offer-card' + (flip ? ' flip' : '') + '" data-action="' + action + '" data-id="' + id + '"' + (extra || '') + ' style="--rc:' + skillColor(c) + '">'
       + '<span class="oc-inner"><span class="oc-face">'
       + '<span class="offer-head"><span class="offer-name">' + esc(c.name) + '</span>'
-      + '<span class="badge rar">' + RARITY_NAME[c.rarity] + '</span>'
+      + '<span class="badge rar">' + skillGrade(c) + '</span>'
       + '<span class="badge arch" style="--ac:' + a.color + '">' + archIcon(c.arch) + esc(a.name) + '</span></span>'
       + '<span class="offer-desc">' + esc(c.desc(next)) + '</span>'
-      + (up ? '<div class="offer-upgrade">已有 ' + oldStar + '★ → ' + next + '★' + (next >= D.MAX_STAR ? '（满星）' : '') + '</div>' : '<div class="offer-upgrade">新技能 · 1★</div>')
-      + '<span class="offer-actions"><span class="offer-owned">' + (up ? '当前 ' + starsHtml(oldStar) : '未拥有') + '</span><span class="offer-take">收下 →</span></span>'
+      + (up ? '<div class="offer-upgrade">已有 ' + oldStar + '★ → ' + next + '★' + (next >= D.MAX_STAR ? (c.arch==='neutral'?'（满星）':'（满阶后可升档）') : '') + '</div>' : '<div class="offer-upgrade">'+(C.legacy?'新技能':c.tags.join(' · '))+' · 1★</div>')
+      + offerHint(c,oldStar||0)
+      + (action==='toggle-fate' ? '<span class="fate-check58" aria-hidden="true"></span>' :
+        '<span class="offer-actions"><span class="offer-owned">' + (up ? '当前 ' + starsHtml(oldStar) : '未拥有') + '</span><span class="offer-take">收下 →</span></span>')
       + '</span><span class="oc-back" aria-hidden="true"><span class="oc-back-in">技</span></span></span>'
       + '</button>';
   }
@@ -398,7 +538,7 @@
     const ovf = E.overflowFor(ld, archId);
     const next = steps.find((s) => n < s.need);
     const P = GAME.run.players[0];
-    const rivals = GAME.rivalsOf(archId);
+    const rivalCount = GAME.rivalsOf(archId).length + GAME.secondRivals(archId).length;
     const poolLeft = GAME.poolArchLeft(archId), poolCap = GAME.poolArchCap(archId);
     const pips = steps.map((s, i) => '<span class="fpip' + (tier > i ? ' on' : '') + '" title="' + s.need + ' 张：' + esc(s.name) + '"></span>').join('');
     const prog = '满阶 ' + ovf.count + '/' + ovf.need + ' · 3★ ' + ovf.threeStars + '/' + ovf.starNeed;
@@ -417,7 +557,7 @@
       + '<div class="flow-top">' + archIcon(archId) + '<span class="flow-name">' + esc(a.name) + (ovf.maxed ? '<span class="fm-star">★满阶</span>' : '') + '</span>'
       + '<span class="flow-pips">' + pips + '</span><span class="flow-count"><b>' + n + '</b>/' + ovf.need + '</span></div>'
       + '<div class="flow-desc">' + desc + '</div>'
-      + '<div class="flow-meta">' + (P.mainArch === archId ? '<span class="fm-main">主修</span>' : '') + tail + '<span>同行 ' + rivals.length + '</span><span>牌池余 ' + poolLeft + '/' + poolCap + '</span></div>'
+      + '<div class="flow-meta">' + (P.mainArch === archId ? '<span class="fm-main">主修</span>' : P.secondArch===archId?'<span class="fm-sub">副修</span>':'') + tail + '<span>同行 ' + rivalCount + '</span><span>牌池余 ' + poolLeft + '/' + poolCap + '</span></div>'
       + '</button>';
   }
 
@@ -431,14 +571,15 @@
     const locked = !!(GAME.run.shop && GAME.run.shop.locked);
     const price = chk.price != null ? chk.price : GAME.shopItemPrice(it);
     if (it.sold) {
-      return '<div class="stock-item sold" style="--rc:' + rarColor(c.rarity) + '"><div class="si-main"><div class="si-head"><span class="si-name">' + esc(c.name) + '</span>'
-        + '<span class="badge rar">' + RARITY_NAME[c.rarity] + '</span>' + archBadge(c.arch) + '</div>'
+      return '<div class="stock-item sold" style="--rc:' + skillColor(c) + '"><div class="si-main"><div class="si-head"><span class="si-name">' + esc(c.name) + '</span>'
+        + '<span class="badge rar">' + skillGrade(c) + '</span>' + archBadge(c.arch) + '</div>'
         + '<div class="si-desc">已售出 · 下一轮随机上新</div></div><span class="stock-sold">已售出</span></div>';
     }
-    return '<div class="stock-item" style="--rc:' + rarColor(c.rarity) + '"><div class="si-main">'
-      + '<div class="si-head"><span class="si-name">' + esc(c.name) + '</span><span class="badge rar">' + RARITY_NAME[c.rarity] + '</span>' + archBadge(c.arch) + '</div>'
-      + '<div class="si-desc">' + esc(c.desc(next)) + '</div>'
-      + '<div class="si-sub">' + (old > 0 ? '已有 ' + starsHtml(old) + ' → ' + next + '★' : '新技能 · 1★') + (discounted ? ' <span class="si-discount">主修 -1</span>' : '') + (locked ? ' <span class="si-lock">🔒 已锁货</span>' : '') + (chk.ok ? '' : ' <span class="si-why">' + esc(chk.why) + '</span>') + '</div>'
+    return '<div class="stock-item" style="--rc:' + skillColor(c) + '"><div class="si-main">'
+      + '<div class="si-head"><span class="si-name">' + esc(c.name) + '</span><span class="badge rar">' + skillGrade(c) + '</span>' + archBadge(c.arch) + '</div>'
+      + '<div class="si-desc">' + esc(c.desc(Math.max(old,next))) + '</div>'
+      + offerHint(c,old)
+      + '<div class="si-sub">' + (old >= D.MAX_STAR?'持有 '+old+'★':old > 0 ? '已有 ' + starsHtml(old) + ' → ' + next + '★' : (C.legacy?'新技能':c.tags.join(' · '))+' · 1★') + (discounted ? ' <span class="si-discount">主修 -1</span>' : '') + (locked ? ' <span class="si-lock">🔒 已锁货</span>' : '') + (chk.ok ? '' : ' <span class="si-why">' + esc(chk.why) + '</span>') + '</div>'
       + '</div><button class="btn small gold stock-buy" data-action="buy-shop" data-index="' + i + '"' + (chk.ok ? '' : ' disabled') + '><span class="coin"></span>' + price + ' 买下</button></div>';
   }
 
@@ -467,7 +608,7 @@
         const star = p.cards[id] || 0;
         const baseStar = Math.min(star, D.MAX_STAR);
         const refund = Math.max(1, Math.floor((C.shopPrice[c.rarity] || 3) * baseStar * ((C.mech && C.mech.sellRefundPct) || 0.5)));
-        h += '<span class="owned-row"><button class="owned-pill" data-action="open-card" data-id="' + id + '" style="--rc:' + rarColor(c.rarity) + '">' + esc(c.name) + ' <span class="stars">' + starsHtml(star) + '</span></button>'
+        h += '<span class="owned-row"><button class="owned-pill" data-action="open-card" data-id="' + id + '" style="--rc:' + skillColor(c) + '">' + esc(c.name) + ' <span class="stars">' + starsHtml(star) + '</span></button>'
           + (allowSell ? '<button class="owned-sell" data-action="sell-card" data-id="' + id + '" title="卖牌：返还 ' + refund + ' 金币并退回 ' + baseStar + ' 份牌池">卖 +' + refund + '</button>' : '')
           + '</span>';
       });
@@ -493,8 +634,101 @@
     return h;
   }
 
+  function shopTools(run, p) {
+    const pair=GAME.comboOf(p);
+    const wish=run.round>=10 && !p.wished;
+    const trial=C.pveRounds.find(r=>r>=run.round);
+    const canWish=wish&&(GAME.fateCheck().ok||[p.mainArch,p.secondArch].some(a=>GAME.wishCheck(a).ok));
+    return '<div class="shopTools53">'+
+      '<button data-action="open-guide" data-tab="skills">技能树</button>'+
+      '<button class="'+(pair?.ready||canWish?'ready53':'')+'" data-action="open-guide" data-tab="build">'+
+        (pair?.ready?'✦ 合招就绪':'合招 '+(pair?.m||0)+'/4 · '+(pair?.s||0)+'/3')+(wish?' / 星灯':'')+'</button>'+
+      '<button data-action="open-guide" data-tab="trials">'+(trial?'试炼 '+trial:'怪物图鉴')+'</button></div>';
+  }
+
+  function ratesHtml(p, pool) {
+    const odds = GAME.drawOdds(p);
+    const count = GAME.run.restock?.count || 0;
+    const returned = new Map();
+    for(const id of GAME.run.restock?.highIds||[])returned.set(id,(returned.get(id)||0)+1);
+    const names = [...returned].map(([id,n])=>{
+      const c=D.CARD_BY_ID[id];
+      return esc(c.name)+(n>1?' ×'+n:'');
+    });
+    const inventory = '<div class="pool-line">共享库存 '+pool.left+' / '+pool.cap+
+      (count ? '　·　<b>本轮回流 '+count+' 份</b>' : '')+
+      (names.length?'<span class="restock58">SSR 回流　'+names.join('、')+'</span>':'');
+    if (!Object.values(odds).some(x => x > 0)) return inventory + '</div>';
+    return inventory + (names.length?'':count ? '<br>' : '　·　') + '下一抽首张概率</div>'+
+      '<div class="rates53">'+D.GRADES.map(g=>'<span style="--t:'+D.GRADE_COLORS[g]+'">'+g+'<b>'+Number(odds[g].toFixed(1))+'%</b></span>').join('')+'</div>';
+  }
+
+  function missingMainHtml(run,p) {
+    const missing=GAME.activeCards(p.mainArch).filter(c=>!p.cards[c.id]);
+    if(missing.length!==1)return '';
+    const c=missing[0], stall=GAME.onStall(c.id), ov=E.overflowFor(p,p.mainArch);
+    const left=GAME.poolLeft(c.id);
+    const stock=c.unlock>run.round?'第 '+c.unlock+' 轮开放':stall?
+      (left?'池中 '+left+' 份 · ':'最后一份 · ')+'摊位 '+stall.price+' 金 ›':left?'池中 '+left+' 份':'共享池暂无余量';
+    const dest=stall?'data-action="visit-stall" data-id="'+c.id+'"':
+      'data-action="open-guide" data-tab="skills" data-arch="'+p.mainArch+'"';
+    return '<button class="missing58" '+dest+'><strong>主修 7/8　缺 '+c.grade+'「'+esc(c.name)+'」</strong>'+
+      '<span>'+stock+'　'+(ov.threeStars>=ov.starNeed?'三星已达标':'3★ '+ov.threeStars+'/'+ov.starNeed)+'</span></button>';
+  }
+
+  function lampEntry(run,p) {
+    if(p.wished||run.round<GAME.LAMP.start)return '';
+    const check=GAME.fateCheck();
+    const open=run.round<=GAME.LAMP.fateEnd;
+    const desc=!open?'选择主修或副修未学的 UR':check.available<GAME.LAMP.offer?
+      '只剩 '+check.available+' 种可抽高阶，三选二暂不可用':'SSR / UR 三选二 · 可抽 '+check.available+' 种';
+    return '<button class="lamp-entry58" data-action="open-guide" data-tab="build" data-lamp="1">'+
+      '<i aria-hidden="true">✦</i><span><strong>'+(open?'命运祈愿 · 定向许愿':'定向许愿')+'</strong>'+
+      '<small>'+desc+'</small></span><b>6 金 ›</b></button>';
+  }
+
+  function fateButtonLabel(n) {
+    return n===GAME.LAMP.take?'确认收下两张':'请选择两张　'+n+' / '+GAME.LAMP.take;
+  }
+  function fatePreview(run,p) {
+    const ids=run.fateSelection;
+    const next={...GAME.loadoutOf(p),cards:{...p.cards}};
+    const slots=Array.from({length:GAME.LAMP.take},(_,i)=>{
+      const id=ids[i];
+      if(!id)return '<span>待选择</span>';
+      const level=(p.cards[id]||0)+1;
+      next.cards[id]=level;
+      return '<span class="filled58">'+esc(D.CARD_BY_ID[id].name)+' <b>'+level+'★</b></span>';
+    });
+    const gains=[];
+    const before=E.archCounts(p), after=E.archCounts(next);
+    for(const arch of new Set(ids.map(id=>D.CARD_BY_ID[id].arch))){
+      if(arch==='neutral')continue;
+      if(E.overflowFor(next,arch).maxed&&!E.overflowFor(p,arch).maxed)gains.push(archOf(arch).name+'满阶');
+      else if(GAME.tierFor(arch,after[arch])>GAME.tierFor(arch,before[arch]||0))
+        gains.push(archOf(arch).name+'羁绊提升');
+    }
+    if(!GAME.comboOf(p)?.ready&&E.comboFor(next,p.mainArch,p.secondArch,run.round)?.ready)gains.push('合招就绪');
+    const rest=run.drawOffer.find(id=>!ids.includes(id));
+    const hint=gains.length?'收下后 · '+gains.join('、'):ids.length===GAME.LAMP.take?
+      '「'+D.CARD_BY_ID[rest].name+'」将退回共享池':'选中后可预览升星与羁绊';
+    return '<div>'+slots.join('<i>✦</i>')+'</div><small>'+esc(hint)+'</small>';
+  }
+  function renderFate(run,p) {
+    const n=run.fateSelection.length;
+    return '<div class="screen-pad fit shop-screen fate58">'+
+      '<div class="fate-title58"><small>✦　星灯已点亮　✦</small><h2>命运祈愿</h2>'+
+      '<p>三选二 · 再点可取消，未选技能退回共享池</p></div>'+
+      '<div class="shop-body" data-tab="draw"><div class="offer-list">'+
+      run.drawOffer.map(id=>offerCardHtml(id,p.cards[id]||0,'toggle-fate',
+        ' aria-pressed="'+run.fateSelection.includes(id)+'"',pendingReveal)).join('')+
+      '</div></div><div class="shop-cta"><div class="fate-preview58" aria-live="polite">'+fatePreview(run,p)+'</div>'+
+      '<button class="btn gold big" data-action="claim-fate" aria-live="polite" '+
+      (n===GAME.LAMP.take?'':'disabled')+'>'+fateButtonLabel(n)+'</button></div></div>';
+  }
   function renderShop() {
     const run = GAME.run, P = run.players[0];
+    if (GAME.fatePending()) return renderFate(run,P);
     const meta = GAME.currentMeta();
     const chk = GAME.canDraw();
     const interest = GAME.nextInterest();
@@ -517,18 +751,14 @@
     ];
 
     let h = '<div class="screen-pad fit shop-screen">';
-    h += '<div class="stage-head compact shop-head"><div class="stage-title-row"><div><div class="eyebrow">第 ' + run.round + ' 轮 · 夜市商店</div>'
-      + '<div class="title">逛夜市，补强阵容</div></div><span class="gold-badge"><span class="coin"></span>' + P.gold + '</span></div>'
-      + '<div class="shop-meta"><span>主修 <b>' + esc(archOf(P.mainArch).name) + '</b>' + (P.secondArch ? ' · 副修 <b>' + esc(archOf(P.secondArch).name) + '</b>' : '') + '</span>'
-      + (incTotal > 0 ? '<span class="shop-inc">入账 <b>+' + incTotal + '</b>（补贴 ' + (inc.stipend || 0) + ' · 利息 ' + (inc.interest || 0) + (inc.bonus ? ' · 额外 ' + inc.bonus : '') + '）</span>' : '') + '</div></div>';
-    if (run.notice) h += '<div class="notice slim ' + (run.notice.type || '') + '">' + esc(run.notice.text) + '</div>';
+    h+='<div class="stage-head compact shop-head"><div class="shop-meta"><span>主修 <b>'+esc(archOf(P.mainArch).name)+'</b> · 副修 <b>'+esc(archOf(P.secondArch).name)+'</b></span>'+
+      (incTotal?'<span class="shop-inc">开市 +'+incTotal+'</span>':'')+
+      '<span>'+(run.round===C.maxRounds?'决赛轮':'下轮利息 <b>+'+interest+'</b> / '+cap)+'</span></div></div>';
+    if (run.notice && !run.lastPve?.score && (C.legacy || !GAME.isPveRound(run.round+1) || run.round===5)) h += '<div class="notice slim ' + (run.notice.type || '') + '">' + esc(run.notice.text) + '</div>';
     if (run.lastPve && run.lastPve.drops) h += dropBarHtml(run.lastPve.drops);
 
-    h += '<div class="shop-stats">'
-      + '<div class="stat-card"><div class="stat-label">金币 · 下轮利息</div><div class="stat-value gold"><span class="coin"></span>' + P.gold + '</div><div class="stat-sub">利息 +' + interest + ' · 上限 ' + cap + '</div></div>'
-      + '<div class="stat-card"><div class="stat-label">本轮抽卡</div><div class="stat-value">' + (run.drawsUsed || 0) + '/' + C.maxDraws + '</div><div class="stat-sub">牌池余 <b>' + poolSum.left + '/' + poolSum.cap + '</b>' + (run.drawOffer ? ' · 先挑牌' : (chk.ok && chk.free ? ' · 免费' : '')) + '</div></div>'
-      + '<div class="stat-card"><div class="stat-label">乱斗生命</div><div class="stat-value coral">' + Math.max(0, P.hp) + '/' + P.maxHp + '</div><div class="stat-sub">归零即淘汰</div></div>'
-      + '</div>';
+    if (!C.legacy) h += shopTools(run,P);
+
 
     h += '<div class="shop-tabs" role="tablist">';
     tabs.forEach((t) => {
@@ -537,11 +767,11 @@
     });
     h += '</div>';
 
-    h += '<div class="shop-body">';
+    h += '<div class="shop-body" data-tab="'+shopTab+'">';
     if (shopTab === 'draw') {
       if (run.drawOffer) {
-        h += '<div class="offer-wrap"><div class="draw-head"><span class="draw-title">三选一 · 翻牌挑一张带走</span><span class="draw-count">已抽 ' + (run.drawsUsed || 0) + '/' + C.maxDraws + '</span></div>'
-          + '<div class="draw-sub only-tall">卡牌随机来自共用牌池（当前轮次已解锁的牌）；同名再拿一张升 1 星，最高 3★。</div><div class="offer-list">';
+        h += '<div class="offer-wrap"><div class="draw-head"><span class="draw-title">'+run.drawOffer.length+' 选 1 · 选择一张技能</span><span class="draw-count">已抽 ' + (run.drawsUsed || 0) + '/' + C.maxDraws + '</span></div>'
+          + '<div class="draw-sub only-tall">同名牌升至 3★，流派满阶后可升至 5★。</div><div class="offer-list">';
         run.drawOffer.forEach((id) => {
           const old = P.cards[id] || 0;
           h += offerCardHtml(id, old, 'pick-offer', '', pendingReveal);
@@ -550,30 +780,55 @@
       } else {
         h += '<div class="draw-panel">'
           + '<div class="draw-head"><span class="draw-title">抽技能牌</span><span class="draw-count">已抽 ' + (run.drawsUsed || 0) + '/' + C.maxDraws + '</span></div>'
-          + '<div class="draw-sub">每次花 ' + (chk.ok ? (chk.free ? '0（免费）' : chk.cost) : GAME.drawCostNow(P)) + ' 金币，从共用牌池翻 ' + (C.pickCount + (meta.extraOffer || 0)) + ' 张选 1；同名升星（最高 3★），抽牌占份数、不选退回。</div>'
-          + '<div class="pool-line">牌池余 <b>' + poolSum.left + '</b>/' + poolSum.cap
-          + '<span class="pool-rar">（普通 ' + poolSum.rarity.C.left + '/' + poolSum.rarity.C.cap + ' · 稀有 ' + poolSum.rarity.R.left + '/' + poolSum.rarity.R.cap + ' · 史诗 ' + poolSum.rarity.E.left + '/' + poolSum.rarity.E.cap + '）</span>'
-          + (poolSum.lockedLeft > 0 ? '<span class="pool-lock"> · 未解锁 ' + poolSum.lockedLeft + ' 份</span>' : '')
-          + (poolSum.emptyCards > 0 ? '<span class="pool-empty"> · 已抽空 ' + poolSum.emptyCards + ' 张</span>' : '')
-          + '<span class="pool-rule"> · 抽空后下轮解锁新卡恢复</span></div>';
+          + '<div class="draw-sub">翻 '+(C.pickCount + (meta.extraOffer || 0))+' 张选 1 · 同名合至 3★，流派满阶后可升 5★。</div>'
+          + (C.legacy?'<div class="pool-line">牌池剩余 '+poolSum.left+' / '+poolSum.cap+' 份</div>':missingMainHtml(run,P)+ratesHtml(P,poolSum));
         if ((run.drawsUsed || 0) >= C.maxDraws) {
           h += '<div class="draw-done">本轮 ' + C.maxDraws + ' 次抽卡已用完，去摊位看看或直接上擂台。</div>';
         } else {
-          h += '<button class="btn gold big" data-action="draw"' + (chk.ok ? '' : ' disabled') + '>' + (chk.ok ? (chk.free ? '免费抽卡（抽 3 选 1）' : '抽卡 · ' + chk.cost + ' 金币（抽 ' + (C.pickCount + (meta.extraOffer || 0)) + ' 选 1）') : esc(chk.why || '当前不能抽卡')) + '</button>';
+          h += '<button class="btn gold big" data-action="draw"' + (chk.ok ? '' : ' disabled') + '>' + (chk.ok ? (chk.free ? '免费抽卡' : '抽卡 · ' + chk.cost + ' 金币（抽 ' + (C.pickCount + (meta.extraOffer || 0)) + ' 选 1）') : esc(chk.why || '当前不能抽卡')) + '</button>';
+          if (chk.noCards) {
+            const promo = Object.keys(P.cards).find(id => P.cards[id] >= D.MAX_STAR && GAME.canPromoteCard(id).ok);
+            if (shop?.items.some((_,i) => GAME.canBuyShopItem(i).ok)) {
+              h += '<button class="stock-link54" data-action="shop-tab" data-tab="stock">摊位还有可买的牌 ›</button>';
+            } else if (promo) {
+              const arch = D.CARD_BY_ID[promo].arch;
+              h += '<button class="stock-link54" data-action="open-flow" data-arch="'+arch+'">还有材料，去升档「'+esc(archOf(arch).name)+'」 ›</button>';
+            }
+          }
         }
         h += '</div>';
+        if (!C.legacy) {
+          const next=C.pveRounds.find(r=>r>run.round);
+          const pair=GAME.comboOf(P);
+          const ur=GAME.finaleOf(P.mainArch);
+          const combo=pair.ready?D.comboTrigger(P.mainArch)+' · '+D.COMBO[P.secondArch].effect:
+            (run.round<7?'第 7 轮开启合招 · ':'')+'主修还差 '+Math.max(0,4-pair.m)+' 种，副修还差 '+Math.max(0,3-pair.s)+' 种';
+          h+=lampEntry(run,P);
+          h+='<button class="tip53" data-action="open-guide" data-tab="build"><b>'+esc(archOf(P.mainArch).name)+' × '+esc(archOf(P.secondArch).name)+'　合招 ›</b><span>'+esc(combo)+'</span></button>';
+          if(next===run.round+1) h+='<button class="tip53" data-action="open-guide" data-tab="trials" data-round="'+next+'"><b>下轮试炼 ›</b><span>'+esc(GAME.trialHint(next))+'</span></button>';
+          else {
+            const stall=GAME.onStall(ur.id);
+            const go=stall && !P.cards[ur.id]?'data-action="visit-stall" data-id="'+ur.id+'"':'data-action="open-guide" data-tab="skills"';
+            const state=P.cards[ur.id]?'持有 '+P.cards[ur.id]+'★':run.round<10?'第 10 轮开放':
+              stall?'摊位有货 · '+stall.price+' 金':'池中 '+GAME.poolLeft(ur.id)+' 份';
+            h+='<button class="tip53" '+go+'><b>本局主修 UR · '+esc(ur.name)+' ›</b><span>'+state+'　'+esc(ur.desc(1))+'</span></button>';
+          }
+        }
       }
     } else if (shopTab === 'stock') {
       const lockChk = GAME.canLockShop();
       const lockedNow = !!(shop && shop.locked);
       h += '<div class="stock-panel"><div class="stock-head"><span class="stock-title">本轮摊货 <small>' + (shop ? shop.items.filter((x) => !x.sold).length : 0) + ' 件 · 主修便宜 1 金币</small></span>'
-        + '<span class="stock-btns"><button class="btn small' + (lockedNow ? ' gold' : '') + '" data-action="lock-shop"' + (lockChk.ok ? '' : ' disabled') + '>' + (lockedNow ? '🔒 已锁货 · 点此解锁' : '🔓 锁货到下一轮') + '</button>'
+        + '<span class="stock-btns">' + (run.round < C.maxRounds || lockedNow ? '<button class="btn small' + (lockedNow ? ' gold' : '') + '" data-action="lock-shop"' + (lockChk.ok ? '' : ' disabled') + '>' + (lockedNow ? '🔒 已锁货 · 点此解锁' : '🔓 锁货到下一轮') + '</button>' : '')
         + '<button class="btn small" data-action="refresh-shop"' + (refreshChk.ok ? '' : ' disabled') + '>刷新 · ' + (refreshChk.cost || C.shopRefreshCost) + ' 金币</button></span></div>';
       if (shop && shop.items.length) {
         shop.items.forEach((it, i) => { h += stockItemHtml(it, i); });
-        h += '<div class="stock-note">' + (lockedNow ? '已锁货：未售出的货会留到下一轮，份数继续占用牌池；解锁后才能刷新。' : '锁货：把没卖掉的货留到下一轮（最多锁到卖出为止），锁住时不能刷新。') + '</div>';
+        if (run.round < C.maxRounds) {
+          const unsold=shop.items.filter(it=>!it.sold).length;
+          h+='<div class="stock-note">'+(unsold?(lockedNow?'已锁货':'若锁货')+'，下轮仅保留未售的 '+unsold+' 件，空位不自动补货。':'摊货已售完，下轮自动上新。')+'</div>';
+        }
       } else {
-        h += '<div class="empty-hint">牌池被抢空了，这轮没有摊货。</div>';
+        h += '<div class="empty-hint">'+(refreshChk.ok ? '暂无摊货，可刷新补货。' : '暂无摊货。'+esc(refreshChk.why))+'</div>';
       }
       if (!refreshChk.ok && refreshChk.why && shop && shop.items.length) h += '<div class="stock-note">' + esc(refreshChk.why) + '</div>';
       h += '</div>';
@@ -608,7 +863,7 @@
     }
     h += '</div>';
 
-    const ctaHint = run.drawOffer ? '先在上面选一张抽到的技能牌。' : '进入擂台后，7 名对手会同步抽卡、逛摊并配对。';
+    const ctaHint = run.drawOffer ? '先在上面选一张抽到的技能牌。' : '进入擂台后，对手将依次选牌，随后配对。';
     h += '<div class="shop-cta"><button class="btn primary big" data-action="enter-pairing"' + (run.drawOffer ? ' disabled' : '') + '>进入擂台 · 本轮对阵 →</button>'
       + '<div class="hint' + (run.drawOffer ? '' : ' only-tall') + '">' + ctaHint + '</div></div>';
     h += '</div>';
@@ -620,7 +875,7 @@
     const counts = E.archCounts(p);
     return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3).map((a) => ({ id: a, n: counts[a] }));
   }
-  function vsSideHtml(p, cls) {
+  function vsSideHtml(p, cls, loss) {
     const h = heroOf(p);
     const top = topArchsOf(p);
     return '<div class="vs-side ' + cls + '">'
@@ -628,6 +883,7 @@
       + '<div class="vs-name">' + esc(p.isPlayer ? '你 · ' + h.name : p.name) + '</div>'
       + '<div class="vs-sub">' + esc(h.nick) + ' · ' + esc(h.job) + '</div>'
       + '<div class="vs-hp">♥ ' + Math.max(0, p.hp) + '/' + p.maxHp + '</div>'
+      + (loss == null ? '' : '<span class="vs-damage">落败 −' + loss + ' 生命</span>')
       + '<div class="vs-archs">' + (p.mainArch ? '<span class="main-arch" style="--ac:' + archOf(p.mainArch).color + '">主修 ' + esc(archOf(p.mainArch).name) + '</span>' : '')
       + top.map((x) => archMini(x.id) + '<span class="arch-n">×' + x.n + '</span>').join('') + '</div>'
       + '</div>';
@@ -702,7 +958,12 @@
         }
       }
       if (pair && opp) {
-        h += '<div class="vs-card">' + vsSideHtml(P, 'me') + '<div class="vs-mid"><span class="vs-tag">VS</span><span class="vs-damage">败者 -' + dmg + ' 生命</span></div>' + vsSideHtml(opp, 'opp') + '</div>';
+        const foeLoss = E.lossDamage(run.round, GAME.loadoutOf(opp));
+        const same = dmg === foeLoss;
+        h += '<div class="vs-card">' + vsSideHtml(P, 'me', same ? null : dmg)
+          + '<div class="vs-mid"><span class="vs-tag">VS</span>'
+          + (same ? '<span class="vs-damage">败者 −' + dmg + ' 生命</span>' : '') + '</div>'
+          + vsSideHtml(opp, 'opp', same ? null : foeLoss) + '</div>';
         h += counterNote;
       } else {
         h += '<div class="bye-card"><span class="bye-icon">休</span><div><b>本轮轮空，坐山观虎斗</b><span>不扣生命也不加胜场；其余选手照常两两对战。</span></div></div>';
@@ -721,7 +982,7 @@
 
     h += '<div class="shop-cta"><button class="btn primary big" data-action="' + (pair ? 'start-pvp' : 'resolve-bye') + '">'
       + (pair ? '开始对战 · 对阵 ' + esc(opp.name) + ' →' : '本轮轮空 · 直接结算 →') + '</button>'
-      + '<div class="hint only-tall">' + (pair ? '自动战斗，可随时切 2× / 4× 或跳过。' : '结算后看看别人的胜负和最新排名。') + '</div></div>';
+      + '<div class="hint only-tall">' + (pair ? '自动战斗，可随时暂停、切换倍速或跳过。' : '结算后看看别人的胜负和最新排名。') + '</div></div>';
     h += '</div>';
     return h;
   }
@@ -739,10 +1000,10 @@
   function battleInfoHtml(phase) {
     const run = GAME.run, P = run.players[0];
     if (phase === 'pve') {
-      const wave = E.makeMobWave(run.round);
+      const wave = GAME.trialWave(run.round);
       return '<div class="battle-info">'
         + '<div class="bi-card">' + battleBuildSide(P) + '</div>'
-        + '<div class="bi-card"><div class="bi-head"><span class="bi-title">试炼小怪</span><span class="bi-name">共 ' + wave.length + ' 只</span></div>'
+        + '<div class="bi-card"><div class="bi-head"><span class="bi-title">开场阵容</span><span class="bi-name">共 ' + wave.length + ' 只</span></div>'
         + '<div class="bi-row">' + wave.slice(0, 3).map((m) => '<span class="bi-mob">' + esc(m.name) + ' <b>' + m.hp + '</b></span>').join('') + (wave.length > 3 ? '<span class="bi-mob">+' + (wave.length - 3) + '</span>' : '') + '</div></div>'
         + '<div class="bi-hints">机制提示：' + wave.map((m) => esc(m.name) + '—' + esc(m.hint || '常规')).join(' · ') + '</div>'
         + '</div>';
@@ -768,9 +1029,10 @@
     const run = GAME.run, phase = run.phase, P = run.players[0];
     let title = '', sub = '';
     if (phase === 'pve') {
-      const wave = E.makeMobWave(run.round);
+      const wave = GAME.trialWave(run.round);
       title = '第 ' + run.round + ' 轮 · 试炼';
-      sub = '小怪 ' + wave.length + ' 只：' + wave.map((m) => m.name).join('、') + ' · 击倒爆卡/金币/装备，胜利再选宝物';
+      if(!C.legacy && run.round>3)title = '第 '+run.round+' 轮 · 首领战';
+      sub = !C.legacy ? '怪物余血 100% · 清场可选宝物' : '小怪 ' + wave.length + ' 只：' + wave.map((m) => m.name).join('、') + ' · 击倒爆卡/金币/装备，胜利再选宝物';
     } else {
       const pair = GAME.playerPair();
       const opp = pair ? GAME.opponentOf(pair) : null;
@@ -780,9 +1042,13 @@
     let h = '<div class="battle-screen fit">';
     h += '<div class="battle-top"><div class="battle-mode-row"><div class="battle-mode">' + esc(title) + '</div>'
       + '<div class="battle-controls">'
+      + '<button class="pause-btn" data-action="battle-pause" aria-label="暂停战斗" title="暂停战斗">'
+      + '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3v12H3zM10 2h3v12h-3z"/><path d="M4 2v12l10-6z"/></svg></button>'
       + [1, 2, 4].map((n) => '<button class="speed-btn' + (battleSpeed === n ? ' active' : '') + '" data-action="battle-speed" data-speed="' + n + '">' + n + '×</button>').join('')
       + '<button class="skip-btn" data-action="battle-skip">跳过</button></div></div>'
-      + '<div class="battle-sub">' + esc(sub) + '</div></div>';
+      + '<div class="battle-sub"'+(phase==='pve'&&!C.legacy?' id="trial-live"':'')+'>' + esc(sub) + '</div></div>';
+    if(phase==='pve'&&!C.legacy)h+='<button class="ladder53" data-action="open-guide" data-tab="trials" aria-label="查看试炼奖励档位">'+
+      G.TRIALS.rewards[run.round].tiers.map(([gold,cards],i)=>'<span class="'+(i===0?'hit':'')+'"><b>'+G.TRIALS.labels[i]+'</b>'+gold+'金'+(cards?' '+cards+'张':'')+'</span>').join('')+'</button>';
     h += '<div class="battle-stage"><canvas id="battle-canvas" class="battle-canvas" width="860" height="680"></canvas><div id="cast-banner" class="cast-banner"></div></div>';
     h += '<div id="battle-ticker" class="battle-ticker"><span class="tk-line">战斗开始！</span></div>';
     h += battleInfoHtml(phase);
@@ -801,7 +1067,6 @@
       onFinish: function (result) {
         if (phase === 'pve') {
           GAME.finishPve(result);
-          if (result && result.playerWon) SFX.play('win');
         } else {
           GAME.resolveRound(!!(result && result.playerWon), result);
         }
@@ -822,29 +1087,48 @@
   /* ---------------- 本轮总结 ---------------- */
   // 极简伤害构成占比条：普攻 / 大招 / 异常毒烧 / 召唤 / 反伤
   const DMG_CATS = [
-    { key: 'basic', name: '普攻', color: '#e7b25a' },
-    { key: 'ult', name: '大招', color: '#f0c94f' },
-    { key: 'dot', name: '毒烧', color: '#8aa85a' },
-    { key: 'summon', name: '召唤', color: '#b08ad6' },
-    { key: 'thorns', name: '反伤', color: '#e58b4f' },
+    { key: 'basic', name: '普攻', color: '#daa041' },
+    { key: 'ult', name: '大招', color: '#d9594e' },
+    { key: 'dot', name: '毒烧', color: '#439477' },
+    { key: 'summon', name: '召唤', color: '#9467be' },
+    { key: 'thorns', name: '反伤', color: '#537dc3' },
   ];
   function damageBarHtml(bd) {
     if (!bd) return '';
     const total = DMG_CATS.reduce((s, c) => s + Math.max(0, bd[c.key] || 0), 0);
-    if (total <= 0) return '';
+    if (total <= 0) return '<div class="dmg-legend">未造成伤害</div>';
+    const pct = E.reconcileBreakdown(bd, 100);
     const segs = DMG_CATS.filter((c) => (bd[c.key] || 0) > 0);
     let h = '<div class="dmg-bar-wrap"><div class="dmg-bar">';
     segs.forEach((c) => {
-      const p = Math.round((bd[c.key] || 0) / total * 100);
-      h += '<span class="dmg-seg" style="width:' + p + '%;background:' + c.color + '" title="' + c.name + ' ' + p + '%"></span>';
+      h += '<span class="dmg-seg" style="flex:' + bd[c.key] + ';background:' + c.color + '" title="' + c.name + ' ' + bd[c.key] + '"></span>';
     });
     h += '</div><div class="dmg-legend">';
-    DMG_CATS.forEach((c) => {
-      const p = Math.round((bd[c.key] || 0) / total * 100);
+    segs.forEach((c) => {
+      const p = pct[c.key] || '&lt;1';
       h += '<span class="dmg-lg"><i style="background:' + c.color + '"></i>' + c.name + ' <b>' + p + '%</b></span>';
     });
     h += '</div></div>';
     return h;
+  }
+  function reportSideHtml(p, stats) {
+    if (!stats) return '';
+    const cast = stats.firstUltAt === undefined ? '' :
+      '<span>' + (stats.firstUltAt == null ? '未开大' : '首个大招 <b>' + stats.firstUltAt.toFixed(1) + 's</b>') + '</span>';
+    let h = '<section class="side54 ' + (p.isPlayer ? 'me' : 'opp') + '"><div class="side-head54">'
+      + '<strong>' + esc(pname(p)) + '</strong><span>伤害 <b>' + stats.damage + '</b></span>'
+      + '<span>治疗 <b>' + stats.healing + '</b></span>' + cast + '</div>'
+      + damageBarHtml(stats.breakdown);
+    const c = stats.combo || stats.comboNeed;
+    if (c && !C.legacy) {
+      const label = esc(archOf(c.main).name) + ' × ' + esc(archOf(c.second).name);
+      const message = stats.combo ? E.comboSummary(c) :
+        '未凑齐 · 主修 ' + c.m + '/' + D.COMBO.mainNeed + '，副修 ' + c.s + '/' + D.COMBO.secondNeed;
+      const detail = '<b>' + label + '</b>　' + esc(message);
+      h += p.isPlayer ? '<button class="combo53" data-action="open-guide" data-tab="build">' + detail + ' ›</button>' :
+        '<div class="other-combo54">' + detail + '</div>';
+    }
+    return h + '</section>';
   }
   function renderSummary() {
     const run = GAME.run, P = run.players[0], lr = run.lastRound;
@@ -861,14 +1145,14 @@
     if (bye) { cls = 'bye'; icon = '休'; title = '本轮轮空'; sub = '没有对手，直接休整一轮，不扣生命。'; quip = heroLine(hero, 'bye'); }
     else if (won) {
       cls = 'win'; icon = '胜'; title = '本轮获胜！';
-      const dur = pair && pair.result ? Number(pair.result.duration || 0).toFixed(1) : '';
-      sub = '击败 ' + (opp ? opp.name : '对手') + (dur ? ' · 用时 ' + dur + ' 秒' : '') + '。';
+      sub = '击败 ' + (opp ? opp.name : '对手');
       quip = heroLine(hero, 'win');
     } else {
       cls = 'lose'; icon = '负'; title = '本轮落败';
       sub = '不敌 ' + (opp ? opp.name : '对手') + ' · 生命 -' + (lr.playerHpLoss || 0) + (P.alive ? '' : ' · 已淘汰');
       quip = heroLine(hero, 'lose');
     }
+    if (!bye && pair?.result) sub += ' · 用时 ' + Number(pair.result.duration || 0).toFixed(1) + ' 秒';
     h += '<div class="result-banner ' + cls + '"><span class="rb-icon">' + icon + '</span><div class="rb-main"><div class="rb-title">' + title + '</div><div class="rb-sub">' + esc(sub) + '</div><div class="rb-quip">' + esc(hero.name) + '：“' + esc(quip) + '”</div></div></div>';
 
     h += '<div class="seg-tabs two">'
@@ -879,13 +1163,8 @@
     h += '<div class="sum-body tab-body">';
     if (summaryTab === 'report') {
       if (!bye && pair && pair.result) {
-        const mine = GAME.battleStatsFor ? GAME.battleStatsFor(pair, 0) : (pair.a === 0 ? pair.result.left : pair.result.right);
-        h += '<div class="battle-stats">'
-          + '<div class="bs-item"><div class="bs-label">造成伤害</div><div class="bs-value coral">' + (mine ? mine.damage : 0) + '</div></div>'
-          + '<div class="bs-item"><div class="bs-label">治疗回复</div><div class="bs-value green">' + (mine ? mine.healing : 0) + '</div></div>'
-          + '<div class="bs-item"><div class="bs-label">战斗用时</div><div class="bs-value">' + Number(pair.result.duration || 0).toFixed(1) + 's</div></div>'
-          + '</div>';
-        h += damageBarHtml(mine && mine.breakdown);
+        h += '<div class="duel54">' + reportSideHtml(P, GAME.battleStatsFor(pair, P.id))
+          + reportSideHtml(opp, GAME.battleStatsFor(pair, opp.id)) + '</div>';
       } else {
         h += '<div class="battle-stats">'
           + '<div class="bs-item"><div class="bs-label">当前生命</div><div class="bs-value">' + Math.max(0, P.hp) + '/' + P.maxHp + '</div></div>'
@@ -918,13 +1197,28 @@
       const nxt = run.round + 1;
       const isPve = C.pveRounds.indexOf(nxt) >= 0;
       h += '<button class="btn primary big" data-action="advance-round">进入第 ' + nxt + ' 轮 →</button>'
-        + '<div class="btn-sub only-tall">下轮开始利息 +' + GAME.nextInterest() + '（每留 10 金币 +1，上限 5）· ' + (isPve ? '第 ' + nxt + ' 轮是试炼轮：先打小怪爆卡、爆金币、爆装备，胜利再选宝物。' : '第 ' + nxt + ' 轮没有试炼：直接逛夜市，再上擂台 1v1。') + '</div>';
+        + '<div class="btn-sub only-tall">下轮开始利息 +' + GAME.nextInterest() + '（每留 10 金币 +1，上限 '+(C.interestCap+GAME.currentMeta().interestCap)+'）· ' + (isPve ? (C.legacy?'下轮先打小怪，胜利再选宝物。':'下轮试炼按怪物余血发奖，清场可选宝物。') : '下轮逛夜市，再上擂台。') + '</div>';
     }
     h += '</div></div>';
     return h;
   }
 
   /* ---------------- 最终结算 ---------------- */
+  function trialHistory(log) {
+    const rounds=C.pveRounds.filter(r=>log?.[r]?.score);
+    if(!rounds.length)return '';
+    const rows=rounds.map(r=>{
+      const {score,drops,gold}=log[r];
+      const id=G.TRIALS.names[r]?.[0]||'m429';
+      const title=G.TRIALS.names[r]?.[1]||'报错三兄弟';
+      const hp=score.clear?'已清场':'余血 '+esc(GAME.hpLabel(score));
+      return '<button type="button" class="trialRow53" data-action="open-guide" data-tab="trials" data-round="'+r+'">'+
+        '<span data-foe="'+id+'" aria-hidden="true"></span><span><small>第 '+r+' 轮</small><b>'+esc(title)+'</b></span>'+
+        '<span><b class="'+(score.clear?'cleared':'partial')+'">'+hp+'</b><small>'+(gold+drops.gold)+' 金 · '+drops.cards.length+' 张技能</small></span><i aria-hidden="true">›</i></button>';
+    });
+    return '<section class="trialLog53"><h3>试炼战报 <small>点选轮次查看掉落</small></h3>'+rows.join('')+'</section>';
+  }
+
   function renderResult() {
     const run = GAME.run, P = run.players[0], hero = heroOf(P), rank = P.rank || 1;
     const finished = !!run.tournamentFinished;
@@ -934,8 +1228,9 @@
     const exitRound = run.playerExitRound || (P.alive ? run.round : (P.eliminatedRound || run.round));
     const endRound = finished ? (run.tournamentEndRound || exitRound) : (run.simRound || exitRound);
     const cards = cardCount(P), stars = sumStars(P);
-    const title = rank === 1 ? '千灯夜市 · 总冠军' : (rank <= 3 ? '登上领奖台' : '止步于此，明年再战');
-    const endLine = rank === 1 ? heroLine(hero, 'champion') : heroLine(hero, 'lose');
+    const [pose,title] = finishPoses[rank] || ['loss','未进前四'];
+    const endLine = rank === 1 ? heroLine(hero, 'champion') :
+      rank <= 4 ? (finishLines[hero.id]?.[rank-2] || heroLine(hero, 'win')) : heroLine(hero, 'lose');
     const groups = ownedArchGroups(P);
     if (!shopCardArch || groups.indexOf(shopCardArch) < 0) {
       shopCardArch = (P.mainArch && groups.indexOf(P.mainArch) >= 0) ? P.mainArch : (groups[0] || null);
@@ -955,12 +1250,13 @@
       + '</div>';
     h += '<div class="result-body tab-body">';
     if (resultTab === 'overview') {
-      h += '<div class="final-card"><div class="final-hero" style="--hs:' + hero.bg[0] + '">'
-        + '<div class="final-art"><img src="' + portrait(P.heroId) + '" alt=""></div>'
-        + '<div><div class="final-rank-label">最终名次</div><div class="final-rank">' + rank + '<small>/ 8</small></div>'
+      h += '<div class="final-card"><div class="final-hero" data-pose="' + pose + '">'
+        + '<div class="final-art"><img src="' + keyArt(P.heroId,pose) + '" alt="' + esc(hero.nick) + ' · ' + title + '"></div>'
+        + '<div class="final-copy"><div class="final-rank-label">' + esc(hero.name) + (rank <= 4 ? ' · 胜利' : ' · 惜败') + '</div>'
+        + '<div class="final-rank">' + rank + '<small>/ 8</small></div>'
         + '<div class="final-title">' + title + '</div>'
-        + '<div class="final-sub">' + champLine + '<br>' + roundLine + '</div>'
-        + '<div class="final-quote">' + esc(hero.name) + '：“' + esc(endLine) + '”</div></div></div>'
+        + '<div class="final-quote">“' + esc(endLine) + '”</div></div></div>'
+        + '<div class="final-sub"><span>' + champLine + '</span><span>' + roundLine + '</span></div>'
         + '<div class="final-stats">'
         + '<div class="fs-item"><div class="fs-label">参赛轮数</div><div class="fs-value">' + exitRound + '/' + (finished ? endRound : C.maxRounds) + '</div></div>'
         + '<div class="fs-item"><div class="fs-label">对战胜负</div><div class="fs-value">' + st.pvpWins + '胜 ' + st.pvpLosses + '负</div></div>'
@@ -969,7 +1265,8 @@
         + '<div class="fs-item"><div class="fs-label">技能 / 星数</div><div class="fs-value">' + cards + '张 · ' + stars + '★</div></div>'
         + '<div class="fs-item"><div class="fs-label">宝物 / 轮空</div><div class="fs-value">' + P.treasures.length + '件 · ' + st.byes + '次</div></div>'
         + '</div></div>';
-      h += '<div class="final-note">主修 <b>' + esc(archOf(P.mainArch).name) + '</b>' + (P.secondArch ? ' · 副修 <b>' + esc(archOf(P.secondArch).name) + '</b>' : '') + ' · 收藏了 ' + P.treasures.length + ' 件宝物<br>小怪掉落：爆卡 <b>' + (st.dropCards || 0) + '</b> 张 · 金币 <b>' + (st.dropGold || 0) + '</b> · 装备 <b>' + (st.dropTreasures || 0) + '</b> 件</div>';
+      h += '<div class="final-note">主修 <b>' + esc(archOf(P.mainArch).name) + '</b>' + (P.secondArch ? ' · 副修 <b>' + esc(archOf(P.secondArch).name) + '</b>' : '') + ' · 收藏了 ' + P.treasures.length + ' 件宝物<br>'+(C.legacy?'小怪掉落':'试炼收入')+' · 技能 <b>' + (st.dropCards || 0) + '</b> 张 · 金币 <b>' + (st.dropGold || 0) + '</b> · '+(C.legacy?'装备':'选宝')+' <b>' + (st.dropTreasures || 0) + '</b> 件</div>';
+      h+=trialHistory(run.trialLog);
     } else if (resultTab === 'build') {
       if (groups.length) h += archSelectorHtml(groups, shopCardArch, 'result-arch') + ownedGroupsHtml(P, shopCardArch);
       else h += '<div class="empty-hint">这局没有拿走任何技能牌。</div>';
@@ -987,6 +1284,8 @@
   }
 
   /* ---------------- 弹窗 ---------------- */
+  // 兼容旧局的规则文字要在读取存档赛制后生成。
+  GAME.init();
   const RULES_PAGES = [
     {
       title: '基础 · 目标与每轮流程',
@@ -1099,7 +1398,8 @@
     const tier = GAME.tierFor(archId, n);
     const steps = D.SYNERGIES[archId].steps;
     const c = counterLine(archId);
-    const rivals = GAME.rivalsOf(archId);
+    const mains=GAME.rivalsOf(archId), seconds=GAME.secondRivals(archId);
+    const students=list=>list.map(p=>esc(p.isPlayer?'你':p.name)).join('、');
     const sgNow = D.SYNERGIES[archId];
     const ovfNow = E.overflowFor(GAME.loadoutForPlayer(), archId);
     let h = '<div class="card-modal-head">' + archIcon(archId) + '<span class="card-modal-name">' + esc(a.name) + '</span>'
@@ -1109,7 +1409,8 @@
       + '<span class="mini-chip">满阶进度 <b>' + ovfNow.count + '/' + ovfNow.need + ' · 3★ ' + ovfNow.threeStars + '/' + ovfNow.starNeed + (ovfNow.maxed ? ' · 溢出 ' + ovfNow.ov + '/' + ovfNow.cap : '') + '</b></span>'
       + '<span class="mini-chip">牌池余 <b>' + GAME.poolArchLeft(archId) + '/' + GAME.poolArchCap(archId) + '</b></span></div>';
     h += '<div class="meta-row"><span class="mini-chip">克制：<b>' + esc(c.beats) + '</b></span><span class="mini-chip">被克：<b>' + esc(c.weak) + '</b></span></div>';
-    h += '<div class="card-modal-next"><b>同行（' + rivals.length + ' 人）：</b>' + (rivals.length ? rivals.map((p) => esc(p.isPlayer ? '你' : p.name) + (p.mainArch === archId ? '（主修）' : '（副修）')).join('、') : '还没有人认领这个流派。') + '</div>';
+    h+='<div class="card-modal-next peers53"><b>主修 '+mains.length+' 人</b>　'+students(mains)+
+      '<br><b>副修 '+seconds.length+' 人</b>　'+students(seconds)+'</div>';
     h += '<div class="flow-rows">';
     steps.forEach((s, i) => {
       const on = tier > i;
@@ -1120,10 +1421,11 @@
     h += '</div>';
     const maxNote = ovfNow.maxed ? '已满阶' : (ovfNow.count >= ovfNow.need ? '还差 ' + Math.max(0, ovfNow.starNeed - ovfNow.threeStars) + ' 张 3★' : '先凑满 ' + ovfNow.need + ' 张');
     h += '<div class="flow-modal-max' + (ovfNow.maxed ? ' on' : '') + '"><b>满阶质变（' + ovfNow.need + ' 张 + 至少 ' + ovfNow.starNeed + ' 张 3★）· ' + esc(sgNow.awaken.name) + '</b>：' + esc(sgNow.awaken.desc) + '<br><span class="fm-rule">当前进度：满阶 ' + ovfNow.count + '/' + ovfNow.need + ' · 3★ ' + ovfNow.threeStars + '/' + ovfNow.starNeed + (ovfNow.maxed ? ' · 溢出 ' + ovfNow.ov + '/' + ovfNow.cap : '') + '（' + maxNote + '）。8 张里至少 ' + ovfNow.starNeed + ' 张 3★ 触发质变，满阶起溢出 ' + ovfNow.start + ' 层。</span></div>';
-    h += '<div class="flow-modal-max' + (ovfNow.maxed ? ' on' : '') + '"><b>溢出（当前 ' + ovfNow.ov + '/' + ovfNow.cap + ' 层）每层：</b>' + esc(sgNow.overflow.desc) + '<br><span class="fm-rule">满阶后还能继续升，升一张多一层，最多 ' + ovfNow.cap + ' 层：点下方 3★ 牌「升档」，1 张牌池同系牌 + ' + ovfNow.upgradeCost + ' 金币，牌升一档、溢出 +1 层；未满阶无溢出。</span></div>';
+    h += '<div class="flow-modal-max' + (ovfNow.maxed ? ' on' : '') + '"><b>溢出（当前 ' + ovfNow.ov + '/' + ovfNow.cap + ' 层）' + (C.legacy?'每层':'首层') + '</b>　' + esc(sgNow.overflow.desc) + '<br><span class="fm-rule">'+(C.legacy?'':'第 2–5 层各提供首层的 60%，另强化升档技能自身。')+'每次升档多一层，最多 ' + ovfNow.cap + ' 层：点下方 3★ 牌「升档」，1 张牌池同系牌 + ' + ovfNow.upgradeCost + ' 金币，牌升一档、溢出 +1 层；未满阶无溢出。</span></div>';
     if (ovfNow.maxed) {
       h += '<div class="flow-modal-max on promo-box"><b>满阶升档（' + ovfNow.upgradeCost + ' 金 + 牌池同系牌 1 张，升一张多一层）</b>' + promoRowsHtml(archId, 'flow') + '</div>';
     }
+    if (!C.legacy)h+='<button class="combo53" data-action="open-guide" data-tab="skills" data-arch="'+archId+'">查看逐星效果 · 本局终极「'+esc(GAME.finaleOf(archId).name)+'」 ›</button>';
     if (!ovfNow.maxed) h += '<div class="footnote-modal">羁绊按「不同技能」数量计算，升星不增加张数。卡池按第 ' + D.UNLOCK_SCHEDULE.join(' / ') + ' 轮开放：当前第 ' + GAME.run.round + ' 轮。' + (archId === 'econ' ? '' : '主修克制对方主修时，战斗伤害 +8%。') + '</div>';
     h += '<div class="modal-actions"><button class="btn primary" data-action="close-modal">关闭</button></div>';
     openModal(h);
@@ -1134,15 +1436,18 @@
     const P = GAME.run.players[0], star = P.cards[cardId] || 0;
     const a = archOf(c.arch);
     let h = '<div class="card-modal-head">' + archIcon(c.arch) + '<span class="card-modal-name">' + esc(c.name) + '</span>'
-      + '<span class="badge rar" style="--rc:' + rarColor(c.rarity) + '">' + RARITY_NAME[c.rarity] + '</span>'
+      + '<span class="badge rar" style="--rc:' + skillColor(c) + '">' + skillGrade(c) + '</span>'
       + '<span class="badge arch" style="--ac:' + a.color + '">' + esc(a.name) + '</span></div>';
     h += '<div class="card-modal-stars">' + starsHtml(star) + ' <span class="muted small">' + (star > 0 ? star + '★' : '未拥有') + '</span></div>';
-    h += '<div class="card-modal-desc">' + esc(c.desc(Math.max(1, star))) + '</div>';
+    const paused=star>D.MAX_STAR && !E.overflowFor(P,c.arch).maxed;
+    h += '<div class="card-modal-desc">'+(C.legacy?'':c.tags.join(' · ')+'　')+esc(c.desc(paused?3:Math.max(1,star)))+'</div>';
+    if (paused)h+='<div class="card-modal-next">尚未恢复满阶，暂按 3★ 生效。</div>';
+    if (!C.legacy && c.arch!=='neutral' && star>=3 && star<5)h+='<div class="card-modal-next"><b>升至 '+(star+1)+'★　</b>'+esc(c.desc(star+1))+'</div>';
     if (star > 0 && star < D.MAX_STAR) h += '<div class="card-modal-next"><b>下一星（' + (star + 1) + '★）：</b>' + esc(c.desc(star + 1)) + '</div>';
-    if (star > D.MAX_STAR) h += '<div class="card-modal-next"><b>升档牌（' + star + '★）：</b>技能效果等同 3★；每升一档给流派溢出 +1 层。</div>';
+    if (C.legacy && star > D.MAX_STAR) h += '<div class="card-modal-next"><b>升档牌（' + star + '★）：</b>技能效果等同 3★；每升一档给流派溢出 +1 层。</div>';
     if (c.arch !== 'neutral' && star > 0) {
       const ovfCard0 = E.overflowFor(GAME.loadoutForPlayer(), c.arch);
-      h += '<div class="card-modal-next promo-box"><b>满阶升档（升一张多一层，最多 ' + ovfCard0.cap + ' 层）：</b>消耗 1 张同系牌（从共用牌池取，不进手牌、不占槽位）+ ' + ovfCard0.upgradeCost + ' 金币，这张牌升一档（3★→4★→5★），本系溢出 +1 层（当前 ' + (ovfCard0.maxed ? ovfCard0.ov + '/' + ovfCard0.cap : '未满阶（3★ ' + ovfCard0.threeStars + '/' + ovfCard0.starNeed + '）') + '）。4★/5★ 只加溢出层，技能效果等同 3★。'
+      h += '<div class="card-modal-next promo-box"><b>满阶升档（升一张多一层，最多 ' + ovfCard0.cap + ' 层）：</b>消耗 1 张同系牌（从共用牌池取，不进手牌、不占槽位）+ ' + ovfCard0.upgradeCost + ' 金币，这张牌升一档（3★→4★→5★），本系溢出 +1 层（当前 ' + (ovfCard0.maxed ? ovfCard0.ov + '/' + ovfCard0.cap : '未满阶（3★ ' + ovfCard0.threeStars + '/' + ovfCard0.starNeed + '）') + '）。'+(C.legacy?'4★/5★ 只加溢出层。':'4★/5★ 强化本卡效果，每次升档额外获得六成单层溢出。')
         + '<div class="promo-row">' + promoBtnHtml(cardId, 'card', c.arch) + '</div></div>';
     }
     if (c.arch !== 'neutral') {
@@ -1201,11 +1506,23 @@
     opts = opts || {};
     const keep = !!opts.keepScroll;
     const prevScroll = $screen.scrollTop;
+    const oldPanel=$screen.querySelector('.shop-body');
+    const panelScroll=oldPanel?.dataset.tab===shopTab&&!pendingReveal ? oldPanel.scrollTop : 0;
     if (BV) BV.stop();
     stopTournamentSim();
     const run = GAME.run;
     let html = '';
     let battlePhase = null;
+    const key = (view === 'run' && run) ? (run.phase + ':' + run.round) : 'menu';
+    if (key !== screenKey) {
+      clearTimeout(toastTimer); $toast.classList.remove('show');
+      screenKey = key;
+      if (view === 'run') {
+        if (!['pvp', 'pve'].includes((run || {}).phase)) shopTab = 'draw';
+        if (run.phase==='draft' || run.phase==='result') shopCardArch=run.players[0].mainArch;
+        pairTab = 'vs'; summaryTab = 'report'; resultTab = 'overview';
+      }
+    }
     if (view === 'run' && run) {
       if (run.phase === 'draft') html = renderDraft();
       else if (run.phase === 'draftDone') html = renderDraftDone();
@@ -1220,21 +1537,23 @@
       view = 'menu';
       html = renderMenu();
     }
-    const key = (view === 'run' && run) ? (run.phase + ':' + run.round) : 'menu';
-    if (key !== screenKey) {
-      screenKey = key;
-      if (view === 'run') {
-        if (!['pvp', 'pve'].includes((run || {}).phase)) shopTab = 'draw';
-        pairTab = 'vs'; summaryTab = 'report'; resultTab = 'overview';
-      }
-    }
     $top.innerHTML = topbarHtml();
     $screen.dataset.phase = (view === 'run' && run) ? run.phase : 'menu';
+    SFX.setScene($screen.dataset.phase, run);
     $screen.innerHTML = html;
+    if (run?.phase==='result') {
+      $screen.querySelectorAll('[data-foe]').forEach(el=>G.TRIAL_ART.mount(el,el.dataset.foe,112));
+    }
     $screen.scrollTop = keep ? prevScroll : 0;
+    const panel=$screen.querySelector('.shop-body');
+    if (panel && keep && panelScroll && shopTab!=='draw')panel.scrollTop=panelScroll;
     if (pendingReveal && run && run.phase === 'shop' && run.drawOffer) revealOffers();
     pendingReveal = false;
     uiBusy = false;
+    if (view==='run' && GAME.storageBroken && !storageWarned) {
+      storageWarned=true;
+      toast('无法在本机保存，刷新或离开页面会丢失本局进度');
+    }
     if (battlePhase) startBattle(battlePhase);
     if (view === 'run' && run && run.tournamentOver && !run.tournamentFinished) scheduleTournamentContinue();
   }
@@ -1266,6 +1585,11 @@
   }
 
   /* ---------------- 事件 ---------------- */
+  $screen.addEventListener('change', e=>{
+    if(e.target.id==='start-second' && GAME.pickStartingSecond(e.target.value)){
+      SFX.play('select');render();document.getElementById('start-second')?.focus({preventScroll:true});
+    }
+  });
   $top.addEventListener('click', onActionClick);
   $screen.addEventListener('click', onActionClick);
   $modal.addEventListener('click', onActionClick);
@@ -1274,10 +1598,11 @@
     const el = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!el) return;
     const action = el.dataset.action;
-    if (action === 'mask-close') { closeModal(); return; }
+    if(action.endsWith('-tab') || action==='draw')$toast.classList.remove('show');
+    if (action === 'mask-close') { if(e.target===el)closeModal(); return; }
     if (action === 'rules-page') { SFX.play('click'); setRulesPage(Number(el.dataset.page) || 0); return; }
-    if (SFX && SFX.unlock) SFX.unlock();
-    if (uiBusy && action !== 'battle-speed' && action !== 'battle-skip' && action !== 'open-rules' && action !== 'open-flow' && action !== 'open-card' && action !== 'hero-detail') return;
+    if (action === 'toggle-sound') { toggleSound(); return; }
+    if (uiBusy && action !== 'battle-speed' && action !== 'battle-skip' && action !== 'battle-pause') return;
     const run = GAME.run;
 
     switch (action) {
@@ -1285,9 +1610,9 @@
         if (selectedHero === el.dataset.hero) { SFX.play('click'); openHeroModal(selectedHero); break; }
         selectedHero = el.dataset.hero;
         GAME.meta.lastHero = selectedHero; GAME.saveMeta();
-        SFX.play('click');
+        SFX.play('select');
         render({ keepScroll: true });
-        pulse($screen.querySelector('.hero-card.selected'), 'just-selected', 260);
+        pulse($screen.querySelector('.pick53[aria-pressed=true]'), 'just-selected', 260);
         break;
       }
       case 'start-run':
@@ -1306,13 +1631,11 @@
         view = 'run'; closeModal(); SFX.play('pick'); render();
         break;
       case 'hero-detail': SFX.play('click'); openHeroModal(selectedHero); break;
-      case 'open-rules': SFX.play('click'); openRules(0); break;
-      case 'close-modal': closeModal(); break;
-      case 'toggle-sound':
-        GAME.meta.muted = !GAME.meta.muted; GAME.saveMeta();
-        if (!GAME.meta.muted) SFX.play('click');
-        render({ keepScroll: true });
-        break;
+      case 'open-rules':
+      case 'open-guide': SFX.play('click'); guide(el.dataset.tab || 'rules',el.dataset.arch,null,Number(el.dataset.round),!!el.dataset.lamp); break;
+      case 'visit-stall': SFX.play('click'); visitStall(el.dataset.id); break;
+      case 'close-modal': SFX.play('click'); closeModal(); break;
+      case 'sound-settings': SFX.play('click'); openSoundSettings(); break;
       case 'draft-pick': {
         if (GAME.run.phase !== 'draft') break;
         if (GAME.run.draft.order[GAME.run.draft.step] !== 0) { toast('还没轮到你选'); break; }
@@ -1326,9 +1649,10 @@
         break;
       }
       case 'finish-draft':
-        if (GAME.finishDraft()) { SFX.play('coin'); toast('开市！第 1 轮没有试炼，先逛夜市'); render(); }
+        if (GAME.finishDraft()) { SFX.play('coin'); render(); }
         break;
       case 'shop-tab':
+        if (run.drawOffer && el.dataset.tab!=='draw') { toast('请先收下一张技能'); break; }
         if (shopTab !== el.dataset.tab) { shopTab = el.dataset.tab; SFX.play('click'); render({ keepScroll: true }); }
         break;
       case 'shop-arch':
@@ -1354,6 +1678,25 @@
         SFX.play('draw');
         shopTab = 'draw'; pendingReveal = true;
         render({ keepScroll: true });
+        break;
+      }
+      case 'toggle-fate': {
+        const res=GAME.toggleFate(el.dataset.id);
+        if(!res.ok){toast(res.why);break;}
+        SFX.play('select');
+        el.setAttribute('aria-pressed',String(run.fateSelection.includes(el.dataset.id)));
+        $screen.querySelector('.fate-preview58').innerHTML=fatePreview(run,run.players[0]);
+        const confirm=$screen.querySelector('[data-action="claim-fate"]');
+        confirm.disabled=run.fateSelection.length!==GAME.LAMP.take;
+        confirm.textContent=fateButtonLabel(run.fateSelection.length);
+        break;
+      }
+      case 'claim-fate': {
+        const res=GAME.claimFate();
+        if(!res.ok){toast(res.why);break;}
+        SFX.play('upgrade');
+        render();
+        toast('收下 '+res.picks.map(x=>x.card.name+' '+x.star+'★').join('、'));
         break;
       }
       case 'pick-offer': {
@@ -1435,6 +1778,7 @@
         break;
       }
       case 'switch-main': {
+        if (!C.legacy) {guide('build',el.dataset.arch,'main'); break;}
         const res = GAME.switchMainArch(el.dataset.arch);
         if (!res.ok) { toast(res.why || '现在不能转主修'); break; }
         SFX.play('upgrade');
@@ -1461,13 +1805,23 @@
         break;
       }
       case 'start-pvp':
-        if (GAME.startPvpBattle()) { SFX.play('select'); render(); }
+        if (GAME.startPvpBattle()) render();
         break;
       case 'resolve-bye':
         GAME.resolveRound(null, null);
         SFX.play('coin');
         render();
         break;
+      case 'battle-pause': {
+        if (!BV?.active) break;
+        const paused = !BV.active.playerPaused;
+        BV.setPaused(paused, true);
+        el.closest('.battle-screen').classList.toggle('paused', paused);
+        el.title = paused ? '继续战斗' : '暂停战斗';
+        el.setAttribute('aria-label', el.title);
+        SFX.play('click');
+        break;
+      }
       case 'battle-speed': {
         const n = Number(el.dataset.speed) || 1;
         battleSpeed = n;
@@ -1495,7 +1849,11 @@
         break;
       }
       case 'go-result':
-        if (GAME.showResult()) { SFX.play('select'); render(); }
+        if (GAME.showResult()) {
+          const rank = run.players[0].rank;
+          SFX.play(rank === 1 ? 'champion' : rank <= 4 ? 'win' : 'lose');
+          render();
+        }
         break;
       case 'play-again': {
         const hid = run ? run.heroId : selectedHero;
@@ -1517,17 +1875,7 @@
   });
 
   /* ---------------- 启动 ---------------- */
-  GAME.init();
   selectedHero = (GAME.meta && GAME.meta.lastHero) || 'chatgpt';
-  if (GAME.run) view = 'run';
   render();
-  if (GAME.legacyRun) {
-    toast('规则更新（' + C.maxRounds + ' 轮制、流派满阶质变与溢出、小怪爆卡/金币/装备），旧存档已失效，请重新开始一局。');
-    GAME.clearRun();
-  }
-  if (!GAME.meta.seenRules) {
-    GAME.meta.seenRules = true;
-    GAME.saveMeta();
-    openRules(0);
-  }
+  if (GAME.legacyRun) toast('此存档版本较早，无法续局。开始新局后会保存新的进度。');
 })(window);

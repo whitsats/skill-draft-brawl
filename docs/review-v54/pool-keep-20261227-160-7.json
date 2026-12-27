@@ -1,0 +1,154 @@
+{
+  "n": 160,
+  "seed": 20261227,
+  "style": "keep",
+  "cap": 7,
+  "returned": 6510,
+  "rounds": {
+    "10": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 25358,
+      "seats": 1134,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 46353
+    },
+    "11": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 18752,
+      "seats": 1018,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 34447
+    },
+    "12": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 15743,
+      "seats": 860,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 26032
+    },
+    "13": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 9335,
+      "seats": 718,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 12959,
+      "p": 75,
+      "pNoDraw": 0,
+      "pNoDrawOrBuy": 0,
+      "pGoldBefore": 2039,
+      "pNoItems": 0,
+      "pDraws": 339,
+      "pGoldAfter": 1185
+    },
+    "14": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 3,
+      "stock": 6255,
+      "seats": 579,
+      "noTypes": 5,
+      "under3Types": 29,
+      "types": 7042,
+      "p": 55,
+      "pNoDraw": 0,
+      "pNoDrawOrBuy": 0,
+      "pGoldBefore": 1415,
+      "pNoItems": 0,
+      "pDraws": 228,
+      "pGoldAfter": 934
+    },
+    "15": {
+      "tournaments": 157,
+      "empty": 1,
+      "lessThan3": 7,
+      "stock": 4453,
+      "seats": 426,
+      "noTypes": 11,
+      "under3Types": 38,
+      "types": 4124,
+      "p": 35,
+      "pNoDraw": 3,
+      "pNoDrawOrBuy": 3,
+      "pGoldBefore": 996,
+      "pNoItems": 3,
+      "pDraws": 123,
+      "pGoldAfter": 747
+    },
+    "16": {
+      "tournaments": 126,
+      "empty": 3,
+      "lessThan3": 16,
+      "stock": 2757,
+      "seats": 282,
+      "noTypes": 42,
+      "under3Types": 66,
+      "types": 1999,
+      "p": 21,
+      "pNoDraw": 4,
+      "pNoDrawOrBuy": 2,
+      "pGoldBefore": 740,
+      "pNoItems": 2,
+      "pDraws": 45,
+      "pGoldAfter": 613
+    }
+  },
+  "short": 477,
+  "late": 861,
+  "timeout": 3,
+  "playerTop4": 61,
+  "playerWon": 11,
+  "example": {
+    "seed": 337740823,
+    "hero": "chatgpt",
+    "gold": 10,
+    "items": 0,
+    "pool": 5,
+    "reason": "牌池余牌都已满星，换流派或等新卡解锁"
+  },
+  "anyMaxed": 142,
+  "playerMaxed": 66,
+  "fights": 7967,
+  "exitRoundSum": 1974,
+  "pve": {
+    "3": [
+      0,
+      0,
+      0,
+      0,
+      160
+    ],
+    "6": [
+      0,
+      1,
+      6,
+      4,
+      149
+    ],
+    "9": [
+      0,
+      12,
+      10,
+      6,
+      129
+    ],
+    "12": [
+      7,
+      8,
+      10,
+      1,
+      69
+    ]
+  }
+}

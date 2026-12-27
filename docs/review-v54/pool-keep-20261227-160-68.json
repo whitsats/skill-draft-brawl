@@ -1,0 +1,146 @@
+{
+  "n": 160,
+  "seed": 20261227,
+  "style": "keep",
+  "cap": 68,
+  "returned": 28433,
+  "rounds": {
+    "10": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 27787,
+      "seats": 1131,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 51085
+    },
+    "11": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 23510,
+      "seats": 1014,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 42586
+    },
+    "12": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 24174,
+      "seats": 849,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 38523
+    },
+    "13": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 21204,
+      "seats": 709,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 27964,
+      "p": 76,
+      "pNoDraw": 0,
+      "pNoDrawOrBuy": 0,
+      "pGoldBefore": 1713,
+      "pNoItems": 0,
+      "pDraws": 320,
+      "pGoldAfter": 877
+    },
+    "14": {
+      "tournaments": 160,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 21854,
+      "seats": 564,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 22691,
+      "p": 48,
+      "pNoDraw": 0,
+      "pNoDrawOrBuy": 0,
+      "pGoldBefore": 888,
+      "pNoItems": 0,
+      "pDraws": 178,
+      "pGoldAfter": 514
+    },
+    "15": {
+      "tournaments": 159,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 23480,
+      "seats": 429,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 17987,
+      "p": 33,
+      "pNoDraw": 0,
+      "pNoDrawOrBuy": 0,
+      "pGoldBefore": 602,
+      "pNoItems": 0,
+      "pDraws": 110,
+      "pGoldAfter": 379
+    },
+    "16": {
+      "tournaments": 133,
+      "empty": 0,
+      "lessThan3": 0,
+      "stock": 20824,
+      "seats": 289,
+      "noTypes": 0,
+      "under3Types": 0,
+      "types": 12220,
+      "p": 25,
+      "pNoDraw": 0,
+      "pNoDrawOrBuy": 0,
+      "pGoldBefore": 391,
+      "pNoItems": 0,
+      "pDraws": 78,
+      "pGoldAfter": 243
+    }
+  },
+  "short": 482,
+  "late": 858,
+  "timeout": 2,
+  "playerTop4": 61,
+  "playerWon": 8,
+  "anyMaxed": 160,
+  "playerMaxed": 80,
+  "fights": 7952,
+  "exitRoundSum": 1971,
+  "pve": {
+    "3": [
+      0,
+      0,
+      0,
+      0,
+      160
+    ],
+    "6": [
+      0,
+      1,
+      6,
+      4,
+      149
+    ],
+    "9": [
+      0,
+      12,
+      10,
+      6,
+      129
+    ],
+    "12": [
+      8,
+      9,
+      7,
+      3,
+      69
+    ]
+  }
+}

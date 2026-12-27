@@ -1,0 +1,49 @@
+{
+  "battles": 393,
+  "sides": 422,
+  "activated": 222,
+  "missed": 200,
+  "missReasons": {
+    "neverHalfAfterDamage": {
+      "win": 0,
+      "loss": 179
+    },
+    "otherHalf": {
+      "win": 1,
+      "loss": 18
+    },
+    "directToZero": {
+      "win": 2,
+      "loss": 0
+    }
+  },
+  "otherSources": {
+    "thunder": 1,
+    "thorns": 8,
+    "poison": 5,
+    "burn": 5
+  },
+  "examples": {
+    "neverHalfAfterDamage": {
+      "round": 12,
+      "battleSeed": 293488276,
+      "hero": "deepseek",
+      "enemy": "chatgpt",
+      "lowestHpPercentAfterDamage": 70.9
+    },
+    "otherHalf": {
+      "round": 13,
+      "battleSeed": 655078773,
+      "hero": "deepseek",
+      "enemy": "kimi",
+      "lowestHpPercentAfterDamage": 37.8
+    },
+    "directToZero": {
+      "round": 14,
+      "battleSeed": 2842759337,
+      "hero": "deepseek",
+      "enemy": "grok",
+      "lowestHpPercentAfterDamage": 0
+    }
+  }
+}

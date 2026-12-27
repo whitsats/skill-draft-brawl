@@ -6,6 +6,9 @@
   'use strict';
   const D = G.DATA, E = G.ENGINE, A = G.ART, GAME = G.GAME;
   const W = 430, H = 340, HORIZON = 208, CX = 215;
+  // 只调观看节奏，判定仍然逐个执行引擎的固定步长。
+  const PLAY_RATE = 0.75;
+  const smooth = t => t * t * (3 - 2 * t);
   let active = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>\"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -133,7 +136,7 @@
   /* ---------------- 单位站位与 HUD 几何 ---------------- */
   // 舞台 430×340：左方本体占 x 84..196，右方本体占 x 234..346（各 112 宽、间距 38）。
   // 镜像站在侧后方（左 44 / 右 386，脚底更靠后），灵蝶飞在更靠外/靠上的位置，不盖住本体。
-  const SPRITE = { hero: 1.75, mirror: 1.5, mob: 1.1, butterfly: 2 };
+  const SPRITE = { hero: 1.75, mirror: 1.5, mob: 1.1, butterfly: 1 };
   const HERO_X = { left: 150, right: 280 };
   const MIRROR_X = { left: 46, right: 384 };
   // 小怪队形：单排最多 3 只；4~5 只时分前后两排（y 220 / 314），后排站得足够靠后，
@@ -146,20 +149,38 @@
     5: [[286, 314], [360, 314], [248, 220], [322, 220], [394, 220]],
     6: [[252, 314], [322, 314], [392, 314], [252, 220], [322, 220], [392, 220]],
   };
-  const BFLY_POS = {
-    left: { x: [50, 28, 58, 30], y: [298, 250, 202, 326] },
-    right: { x: [378, 398, 372, 396], y: [298, 250, 202, 326] },
-  };
-  function unitPos(b, u) {
-    const side = u.side === 'left' ? 'left' : 'right';
-    if (u.kind === 'hero') return { x: HERO_X[side], y: 300, kind: 'hero' };
+  // 引擎 slot 同时参与首击计时。画面单独分配两列停留位，存活期间保持位置不变。
+  const FLY_ROWS = [238, 192, 146, 284, 100, 54];
+  function unitPos(ab, u) {
+    const v = vis(ab, u.uid);
+    if (!v.pos) v.pos = placeUnit(ab, u);
+    return v.pos;
+  }
+  function placeUnit(ab, u) {
+    const b = ab.battle, side = u.side;
+    if (u.kind === 'hero') return { x: b.trial?.boss && side === 'left' ? 103 : HERO_X[side], y: 300, kind: 'hero' };
     if (u.kind === 'summon') {
       if (u.summonType === 'mirror') return { x: MIRROR_X[side], y: 258, kind: 'mirror' };
-      const i = clamp((u.slot || 1) - 1, 0, 3);
-      return { x: BFLY_POS[side].x[i], y: BFLY_POS[side].y[i], kind: 'butterfly' };
+      const seats = ab.flySlots[side];
+      // 优先复用淡出完成的位置，避免一只正在倒下时另一只立刻叠上来。
+      let empty = seats.findIndex(other => {
+        const at = ab.vis[other.uid].diedAt;
+        return at != null && at + 0.58 <= ab.vt;
+      });
+      if (empty < 0 && seats.length >= FLY_ROWS.length * 2) empty = seats.findIndex(other => !other.alive);
+      const i = empty < 0 ? seats.length : empty;
+      seats[i] = u;
+      const outer = (i + Math.floor(i / FLY_ROWS.length)) % 2;
+      const x = b.trial?.boss ? (outer ? 15 : 44) : (outer ? 22 : 64);
+      return { x: side === 'left' ? x : W - x, y: FLY_ROWS[i % FLY_ROWS.length] + 60,
+        kind: 'butterfly', scale: b.trial?.boss ? 0.7 : SPRITE.butterfly };
     }
     if (u.kind === 'mob') {
       const mobs = b.units.filter((x) => x.side === 'right' && x.kind === 'mob');
+      if (b.trial?.boss) {
+        if(u===b.trial.boss)return {x:326,y:291,kind:'mob',boss:true};
+        return {x:211,y:u.slot===1 && mobs.length===3 ? 203:311,kind:'mob'};
+      }
       const arr = MOB_POS[mobs.length] || MOB_POS[1];
       const p = arr[clamp(mobs.indexOf(u), 0, arr.length - 1)];
       return { x: p[0], y: p[1], kind: 'mob' };
@@ -170,7 +191,7 @@
   function chestY(pos) {
     if (pos.kind === 'hero') return pos.y - 70;
     if (pos.kind === 'mirror') return pos.y - 58;
-    if (pos.kind === 'mob') return pos.y - 36;
+    if (pos.kind === 'mob') return pos.y - (pos.boss ? 77:36);
     return pos.y - 52;
   }
   // 每个单位的 HUD 都排在“角色上方”的固定行，行与行之间不重叠：
@@ -185,6 +206,10 @@
       return { top, nameY: top - 39, chipsTop: top - 57, hpTop: top - 23, hpW: 60, hpH: 6, floatY: top - 72 };
     }
     if (pos.kind === 'mob') {
+      if(pos.boss){
+        const top=pos.y-143;
+        return {top,nameY:top-21,chipsTop:top-40,hpTop:top-12,hpW:132,hpH:8,floatY:top-50};
+      }
       const top = pos.y - 61 * SPRITE.mob;
       return { top, nameY: top - 16, chipsTop: top - 33, hpTop: top - 9, hpW: 58, hpH: 5, floatY: top - 44 };
     }
@@ -213,7 +238,7 @@
   const FLOAT_GAP = 26;
   const FLOAT_MAX = 10;
   function floatAnchor(u, pos) {
-    if (pos.kind === 'butterfly') return { x: clamp(pos.x, 38, W - 38), y: pos.y - 60 - 28 };
+    if (pos.kind === 'butterfly') return { x: clamp(pos.x, 20, W - 20), y: pos.y - 60 - 13 };
     const g = hudGeom(u, pos, pos.y);
     return { x: pos.x, y: g.floatY };
   }
@@ -226,10 +251,13 @@
     if (opts.mergeKey) {
       const prev = ab.texts.find((t) => t.uid === uid && t.key === opts.mergeKey && t.age < (opts.mergeWin || 0.42));
       if (prev) {
-        prev.val += (opts.val || 0);
-        prev.text = prev.prefix + prev.val + prev.suffix;
+        if (opts.val != null) {
+          prev.val += opts.val;
+          prev.text = prev.prefix + prev.val + prev.suffix;
+        }
         prev.age = Math.min(prev.age, 0.1);
         prev.dur = Math.max(prev.dur, opts.dur || 0.86);
+        if (pos.kind === 'butterfly') return prev;
         if (opts.crit && !prev.crit) { prev.crit = true; prev.size = Math.max(prev.size, 19.5); prev.color = '#ffe27a'; prev.pop = 1; }
         else if ((opts.size || 14) > prev.size) { prev.size = opts.size; prev.color = color || prev.color; }
         if (opts.pop) prev.pop = Math.max(prev.pop, opts.pop);
@@ -237,7 +265,7 @@
       }
     }
     // 轨道分配：英雄/镜像 3 条、小怪 2 条；只要上一条还看得见，就换一条空轨道；全占则回收最旧的一条
-    const maxLanes = pos.kind === 'mob' ? 2 : FLOAT_LANES;
+    const maxLanes = pos.kind === 'butterfly' ? 1 : pos.kind === 'mob' ? 2 : FLOAT_LANES;
     const mine = ab.texts.filter((t) => t.uid === uid);
     const used = {};
     mine.forEach((t) => { used[t.lane] = true; });
@@ -249,7 +277,7 @@
       if (oldest) { const k = ab.texts.indexOf(oldest); if (k >= 0) ab.texts.splice(k, 1); lane = Math.min(oldest.lane, maxLanes - 1); }
       else lane = 0;
     }
-    const slot = ab._fslot[uid] = ((ab._fslot[uid] || 0) + 1) % 3;
+    const slot = pos.kind === 'butterfly' ? 1 : (ab._fslot[uid] = ((ab._fslot[uid] || 0) + 1) % 3);
     const sx = [-24, 0, 24][slot];
     const t = {
       uid, lane, x: anchor.x + sx, y: anchor.y - lane * FLOAT_GAP, text: String(text), color: color || '#fff6e4',
@@ -257,11 +285,12 @@
       vx: opts.vx != null ? opts.vx : (slot === 1 ? 0 : slot === 0 ? -6 : 6), vy: opts.vy != null ? opts.vy : 8,
       key: opts.mergeKey || null, prefix: opts.prefix || '', suffix: opts.suffix || '', val: opts.val || 0, crit: !!opts.crit,
     };
+    if (pos.kind === 'butterfly') { t.size = Math.min(t.size, 10); t.pop = 0; }
     ab.texts.push(t);
     // 同屏最多 10 条：优先挤掉最旧的非暴击飘字
     while (ab.texts.length > FLOAT_MAX) {
-      let idx = 0, best = -1;
-      ab.texts.forEach((q, i) => { const score = q.age + (q.crit ? 10 : 0); if (score > best) { best = score; idx = i; } });
+      let idx = 0, best = -Infinity;
+      ab.texts.forEach((q, i) => { const score = q.age - (q.crit ? 10 : 0); if (score > best) { best = score; idx = i; } });
       ab.texts.splice(idx, 1);
     }
     // 同一单位最多 4 条
@@ -274,7 +303,13 @@
   }
 
   function vis(ab, uid) {
-    if (!ab.vis[uid]) ab.vis[uid] = { lunge: 0, lungeAmp: null, hurt: 0, hurtDur: 0.34, cast: 0, atk: 0, atkDur: 0.3, kick: 0, ult: 0, ultDur: 0.8, ultHitAt: 0, view: null, said: false, diedAt: null, phase: (uid.length * 1.7) % 6.28 };
+    if (!ab.vis[uid]) {
+      const u = ab.battle.unit(uid);
+      ab.vis[uid] = {
+        atk: 0, atkDur: 0, hurt: 0, hurtDur: 0, ult: 0, ultDur: 0, ultHitAt: 0,
+        hp: u.hp, trailHp: u.hp, shield: u.shield, hpAt: 0, frozenUntil: 0, diedAt: null, phase: (Number(uid.slice(1)) || uid.length) * 2.4 % 6.28,
+      };
+    }
     return ab.vis[uid];
   }
 
@@ -351,14 +386,6 @@
   // 主修流派 → 特效语言（basic = 跟随角色专属普攻；ult = 金色星环）
   const ARCH_SCHOOL = { burn: 'fire', freeze: 'ice', poison: 'poison', shield: 'shield', heal: 'heal', summon: 'summon', dodge: 'dodge', econ: 'econ', crit: 'crit', counter: 'counter', basic: null, ult: 'ult' };
 
-  // 动作时长：英雄 / 镜像用逐帧动作表里的普攻时长，小怪用 MOB_ATK 的时长
-  function heroAtkDurOf(u) {
-    if (!u) return 0.4;
-    if (u.kind === 'mob') return (MOB_ATK[u.atkStyle] || MOB_ATK.sweep).dur;
-    if (u.kind === 'summon' && u.summonType !== 'mirror') return 0.42;
-    if (u.heroId) return G.ART.heroAnimMeta(u.heroId, 'atk').dur;
-    return 0.42;
-  }
   function atkMetaOf(u) {
     if (!u) return HERO_ATK.gemini;
     if (u.kind === 'mob') return MOB_ATK[u.atkStyle] || MOB_ATK.sweep;
@@ -919,119 +946,113 @@
     ab.bannerEl.textContent = text;
     ab.bannerEl.style.color = color || '#fff4dd';
     ab.bannerEl.classList.add('show');
-    if (ab.bannerTimer) clearTimeout(ab.bannerTimer);
-    ab.bannerTimer = setTimeout(function () { if (ab.bannerEl) ab.bannerEl.classList.remove('show'); }, 1550);
+    ab.bannerUntil = ab.elapsed + 1.55;
   }
 
   /* ---------------- 战斗事件 → 演出 ---------------- */
-  // 命中延后：普攻 / 大招先在命中帧前起动作，命中帧到了才结算挥砍 / 弹道 / 飘字（drainDeferred 到点再处理）
-  function planDefer(ab, events) {
-    const b = ab.battle, vt = ab.vt;
-    const plan = [];
-    let curSrc = null, curAt = 0, ultSrc = null, ultIdx = 0;
-    for (let i = 0; i < events.length; i++) {
-      const e = events[i];
-      if (e._defer) { plan.push(e._defer); continue; }
-      if (e.type === 'cast') { ultSrc = e.unit; ultIdx = 0; plan.push(0); continue; }
-      if (e.type === 'strike' && e.source) {
-        const su = b.unit(e.source);
-        const cat = e.category || 'basic';
-        let at = 0;
-        if (su && (cat === 'basic' || cat === 'extra' || cat === 'ult')) {
-          if (cat === 'ult') {
-            const sv = vis(ab, su.uid);
-            // 同一发大招的多段命中（DeepSeek 7 连、ChatGPT 霜语+5 冰晶、MiniMax 回声…）依次错开 0.085s 落下
-            at = (sv.ultHitAt || 0) + (e.source === ultSrc ? (ultIdx++) * 0.085 : 0);
-            if (sv.ultHitAt) at = Math.min(at, sv.ultHitAt + Math.max(0.1, (sv.ultDur || 0) * 0.45));
-          }
-          else at = vt + heroAtkDurOf(su) * 0.44;
-        }
-        curSrc = e.source; curAt = at;
-        plan.push(at);
-        continue;
-      }
-      if (curSrc && curAt > vt + 0.02 && e.source === curSrc && (e.type === 'damage' || e.type === 'status' || e.type === 'death' || e.type === 'heal' || e.type === 'revive')) {
-        plan.push(curAt); continue;
-      }
-      if (e.type === 'strike') { curSrc = null; curAt = 0; }
-      plan.push(0);
+  // 起手只做一次。追击共用同一套动作，高攻速按下一次出手的间距缩短收势。
+  function startAttack(ab, u, v) {
+    if (v.ult > 0) return Math.max(ab.vt, v.ultHitAt);
+    if (v.atk <= 0) {
+      const anim = u.heroId ? A.heroAnimMeta(u.heroId, 'atk') : null;
+      const duration = anim ? anim.dur : u.kind === 'mob' ? atkMetaOf(u).dur : 0.42;
+      const interval = (u.nextAttackAt - ab.battle.time) / PLAY_RATE;
+      v.atk = v.atkDur = Math.min(duration, Math.max(0.28, interval * 0.94));
+      v.releaseAt = ab.vt + v.atkDur * (anim?.hit ?? 0.44);
+      v.hurtPose = false;
     }
-    return plan;
+    return Math.max(ab.vt, v.releaseAt);
   }
+
+  function flightTime(src, cat) {
+    if (cat === 'extra' || cat === 'burst' || !atkMetaOf(src).proj) return 0;
+    return cat === 'ult' ? 0.17 : 0.13;
+  }
+
   function handleEvents(ab, events) {
-    const b = ab.battle, vt = ab.vt;
-    if (!ab.dq) ab.dq = [];
-    const plan = planDefer(ab, events);
-    for (let i = 0; i < events.length; i++) {
-      const e = events[i];
-      const at = plan[i];
-      if (at && at > vt + 0.02) {
-        if (e.type === 'strike' && e.source) {
-          const su = b.unit(e.source);
-          if (su) {
-            const sv = vis(ab, su.uid);
-            const cat = e.category || 'basic';
-            if ((cat === 'basic' || cat === 'extra') && !(sv.ult > 0.12)) {
-              const ad = heroAtkDurOf(su); sv.atk = ad; sv.atkDur = ad;
-              const meta = atkMetaOf(su);
-              if (sv.lunge <= 0) { if (meta.lunge > 3) { sv.lunge = 0.28; sv.lungeAmp = meta.lunge; } else sv.kick = 0.16; }
-            }
-          }
+    if (!events.length) return;
+    const vt = ab.vt;
+    let cast = null, segment = 0, impact = vt;
+    const queued = ab.dq.length;
+    for (const e of events) {
+      let at = vt;
+      if (e.type === 'cast') {
+        // 先执行 cast，后面的同帧连击才能读到本次大招的出手时间。
+        cast = e.unit; segment = 0; impact = vt;
+      } else if (e.type === 'strike' || e.type === 'dodge') {
+        const src = ab.battle.unit(e.source), v = vis(ab, e.source);
+        const cat = e.category || (cast === e.source ? 'ult' : 'basic');
+        if (cat === 'ult') {
+          const offset = cast === e.source ? Math.min(segment++ * 0.085, v.ultDur * 0.45) : 0;
+          at = Math.max(vt, v.ultHitAt + offset);
+        } else if (cat === 'basic' || cat === 'extra') {
+          at = startAttack(ab, src, v);
+        } else if (cat === 'counter' || cat === 'burst') {
+          at = impact;
         }
-        ab.dq.push({ at, e });
-        continue;
+        const flight = e.type === 'strike' ? flightTime(src, cat) : 0;
+        impact = Math.max(at + flight, vis(ab, e.target).hpAt);
+        at = impact - flight;
+      } else if (e.target && e.type !== 'combo') {
+        // 同一次命中的反伤、吸血、复活等可能没有 source 或来自另一方。
+        at = impact;
+        const v = vis(ab, e.target);
+        if (e.type !== 'status') {
+          // 同一目标的血盾快照只能按引擎顺序呈现，避免慢弹道把血条倒拨。
+          at = v.hpAt = Math.max(at, v.hpAt);
+        }
       }
-      handleEvent(ab, e);
+      if (at > vt) ab.dq.push({ at, e });
+      else handleEvent(ab, e);
     }
+    // 只在入队时排序，同一时刻保持事件原序。
+    if (ab.dq.length !== queued) ab.dq.sort((a, b) => a.at - b.at);
   }
+
   function drainDeferred(ab) {
-    if (!ab.dq || !ab.dq.length) return;
-    const vt = ab.vt, due = [];
-    ab.dq = ab.dq.filter((q) => { if (q.at <= vt) { due.push(q.e); return false; } return true; });
-    for (const e of due) { e._defer = 0; handleEvent(ab, e); }
+    while (ab.dq.length && ab.dq[0].at <= ab.vt) handleEvent(ab, ab.dq.shift().e);
   }
+
   function handleEvent(ab, e) {
     const b = ab.battle, vt = ab.vt;
     {
       const src = e.source ? b.unit(e.source) : null;
       const tgt = e.target ? b.unit(e.target) : null;
-      const srcPos = src ? unitPos(b, src) : null;
-      const tgtPos = tgt ? unitPos(b, tgt) : null;
+      const srcPos = src ? unitPos(ab, src) : null;
+      const tgtPos = tgt ? unitPos(ab, tgt) : null;
       const sfxGap = function (key, gap) {
         const k = 'sfx_' + key;
-        if (vt - (ab[k] == null ? -9 : ab[k]) >= gap) { ab[k] = vt; return true; }
+        if (ab.elapsed - (ab[k] ?? -9) >= gap) { ab[k] = ab.elapsed; return true; }
         return false;
       };
       switch (e.type) {
+        case 'combo': {
+          if(!src) break;
+          const title=D.ARCHS[e.main].name+' × '+D.ARCHS[e.second].name;
+          showBanner(ab,'合招 · '+title,'#ffdd91');
+          pushTicker(ab,esc(tkName(src))+' 发动 <b>'+esc(title)+'</b>！');
+          addRing(ab,srcPos.x,chestY(srcPos),10,60,D.ARCHS[e.second].color,.6);
+          addBurst(ab,'arc',srcPos.x,chestY(srcPos),{school:'hex',fx:D.COMBO[e.second].art,r:35,dur:.55});
+          if (sfxGap('combo', .45)) G.SFX.play('combo');
+          break;
+        }
         case 'strike': {
           if (!src || !tgt) break;
           const cat = e.category || 'basic';
-          const sv = vis(ab, e.source);
           const meta = atkMetaOf(src);
-          if (cat === 'ult') sv.cast = Math.max(sv.cast, 0.2);
-          // 动作帧：普攻 / 追加攻击 / 反击触发普通攻击动作；大招由 cast 事件触发
-          if ((cat === 'basic' || cat === 'extra') && !(sv.ult > 0.12)) {
-            const ad = heroAtkDurOf(src);
-            sv.atk = ad; sv.atkDur = ad;
-          }
           if (['thorns', 'burst', 'poison', 'burn'].indexOf(cat) >= 0) break;
-          const sp = unitPos(b, src), tp = unitPos(b, tgt);
-          const s0 = { x: sp.x, y: chestY(sp) }, t0 = { x: tp.x, y: chestY(tp) };
+          const s0 = { x: srcPos.x, y: chestY(srcPos) }, t0 = { x: tgtPos.x, y: chestY(tgtPos) };
           const school = schoolFor(src, tgt, e);
           const sc = POW(school);
           const dir = t0.x >= s0.x ? 1 : -1;
           const ang = Math.atan2(t0.y - s0.y, t0.x - s0.x);
-          // 近战：向对手冲刺一小段；远程：原地轻微后坐
-          if (cat === 'basic' || cat === 'extra' || cat === 'ult') {
-            if (sv.lunge <= 0) { if (meta.lunge > 3) { sv.lunge = 0.28; sv.lungeAmp = meta.lunge; } else sv.kick = 0.16; }
-          }
           if (cat === 'extra') {
             // 连击 / 星弹：金色雷光小电弧（“雷”的视觉语言）
             addBolt(ab, s0, t0, POW('thunder').c1, 2.2, 'extra', false, (Math.random() - 0.5) * 16, 'thunder', 0.11);
           } else if (cat === 'ult') {
             if (meta.proj) {
               const stl = src.heroId === 'chatgpt' ? 'shard' : src.heroId === 'qwen' ? 'bfly' : meta.proj;
-              addBolt(ab, s0, t0, sc.c1, 4.0, 'ult', false, (Math.random() - 0.5) * 18, stl, 0.17);
+              addBolt(ab, s0, t0, sc.c1, 4.0, 'ult', false, (Math.random() - 0.5) * 18, stl, flightTime(src, cat));
             } else {
               // 近战大招 / 重击：目标处的大弧光 / 法阵
               const shape = school === 'hex' ? 'hex' : (school === 'smash' ? 'smash' : 'slash');
@@ -1039,7 +1060,7 @@
             }
           } else if (meta.proj) {
             const stl = src.kind === 'mob' ? meta.proj : (meta.proj || school);
-            addBolt(ab, s0, t0, sc.c1, 2.6, cat, !!e.crit, (Math.random() - 0.5) * 18, cat === 'counter' ? 'basic' : stl, 0.13);
+            addBolt(ab, s0, t0, sc.c1, 2.6, cat, !!e.crit, (Math.random() - 0.5) * 18, cat === 'counter' ? 'basic' : stl, flightTime(src, cat));
           } else {
             // 近战普攻：目标身上的专属弧光（小怪按各自学校配形状）
             const shape = src.kind === 'mob' ? impactShape(school, cat, !!e.crit) : (school === 'hex' ? 'hex' : (school === 'smash' ? 'smash' : 'slash'));
@@ -1054,8 +1075,10 @@
           const v = vis(ab, e.unit);
           const um = G.ART.heroAnimMeta(e.heroId, 'ult');
           const ud = um.total || um.dur;
-          v.cast = ud; v.ult = ud; v.ultDur = ud; v.ultHitAt = vt + (um.turnIn || 0) + um.dur * (um.hit != null ? um.hit : 0.45); v.atk = 0; v.ultRel = 0;
-          const pos = unitPos(b, cu);
+          v.ult = v.ultDur = ud;
+          v.ultHitAt = vt + (um.turnIn || 0) + um.dur * (um.hit ?? 0.45);
+          v.atk = 0; v.hurtPose = false; v.ultRel = false;
+          const pos = unitPos(ab, cu);
           const hero = D.HERO_BY_ID[e.heroId] || D.HEROES[0];
           const school = HERO_ULT_SCHOOL[e.heroId] || 'ult';
           const sc = POW(school);
@@ -1068,7 +1091,7 @@
           const who = cu.player ? '你' : (cu.ownerName || hero.name);
           showBanner(ab, who + ' · ' + e.ultName, unitColor(cu));
           pushTicker(ab, '<b>' + esc(heroLabel(cu)) + '</b> 施放「' + esc(e.ultName) + '」！');
-          G.SFX.play('ult');
+          if (sfxGap('ult', .32)) G.SFX.play('ult');
           break;
         }
         case 'damage': {
@@ -1078,7 +1101,13 @@
           let hd = e.crit ? 0.4 : 0.34;
           if (tgt.kind === 'mob') hd = (MOB_ATK[tgt.atkStyle] || MOB_ATK.sweep).hurt || 0.50;
           else if (tgt.heroId) { const hm = G.ART.heroHurtDur(tgt.heroId); if (hm) hd = hm; }
-          v.hurtDur = hd; v.hurt = Math.max(v.hurt, v.hurtDur);
+          v.hp = e.hpAfter; v.shield = e.shieldAfter;
+          // 连段共用一次后坐。持续伤害只播流派特效，不反复把角色拉回受击首帧。
+          if (!v.hurt && !['poison', 'burn', 'thorns', 'critExtra'].includes(e.category)) {
+            v.hurt = v.hurtDur = hd;
+            v.hurtPose = !v.atk && !v.ult;
+            v.recoil = e.crit || e.category === 'ult' ? 8 : 5;
+          }
           // 小怪台词：第一次挨打时喊出来（气泡停 3.6s；就算这一下被打死，气泡也留在原地慢慢淡出，不会一闪就没）
           if (tgt.kind === 'mob' && tgt.taunt && !v.said) {
             v.said = true;
@@ -1133,12 +1162,18 @@
               spawnImpactParticles(ab, as, pos, false, cat, dir);
             }
           }
-          if (e.crit && sfxGap('crit', 0.07)) G.SFX.play('crit');
-          else if (sfxGap('hit', 0.055)) G.SFX.play('hit');
+          // 与命中特效同步。持续伤害、反伤和多段命中按演出时间限频，倍速不叠放。
+          if (cat === 'poison' || cat === 'burn') {
+            if (sfxGap('dot', .32)) G.SFX.play(cat);
+          } else if (e.crit) {
+            if (sfxGap('crit', .16)) G.SFX.play('crit');
+          } else if (cat !== 'critExtra' && sfxGap('hit', .115)) G.SFX.play('hit');
           break;
         }
         case 'heal': {
           if (!tgt) break;
+          const v = vis(ab, e.target);
+          v.hp = Math.min(tgt.maxHp, v.hp + e.amount);
           const cause = e.cause || '';
           const pos = tgtPos;
           const size = (cause === 'regen' || cause === 'lifesteal' || cause === 'critHeal' || cause === 'dodge') ? 11 : 13;
@@ -1149,12 +1184,13 @@
             addBurst(ab, 'plus', pos.x, chestY(pos), { school: 'heal', r: 20, dur: 0.55, big: size > 11 });
             addParticles(ab, pos.x, chestY(pos) + 10, ['#a8efc0', '#f0fff5', '#6fbf8f'], size > 11 ? 5 : 2, 26, { shape: 'plus', grav: -46, vy0: -20, life: 0.55, lifeRand: 0.2 });
           }
-          if (sfxGap('heal', 0.14) && size > 11) G.SFX.play('heal');
+          if (size > 11 && sfxGap('heal', .26)) G.SFX.play('heal');
           break;
         }
         case 'shield': {
           if (!tgt) break;
           const pos = tgtPos;
+          vis(ab, e.target).shield += e.amount;
           const amt = Math.max(1, Math.round(e.amount));
           addText(ab, tgt, pos, '盾+' + amt, '#cfe6f7', { size: 12, dur: 0.8, mergeKey: 'shield', val: amt, prefix: '盾+' });
           if (!ab['shieldFxAt'] || vt - ab.shieldFxAt > 0.12) {
@@ -1162,7 +1198,7 @@
             addBurst(ab, 'hex', pos.x, chestY(pos), { school: 'shield', r: 26, dur: 0.45 });
             addParticles(ab, pos.x, chestY(pos), ['#d7ebfa', '#ffffff', '#8fb8de'], 4, 44, { shape: 'px', grav: 20, life: 0.32 });
           }
-          if (sfxGap('shield', 0.16)) G.SFX.play('shield');
+          if (sfxGap('shield', .32)) G.SFX.play('shield');
           break;
         }
         case 'dodge': {
@@ -1179,13 +1215,24 @@
           if (!tgt) break;
           const pos = tgtPos;
           switch (e.status) {
-            case 'freeze':
+            case 'food': case 'time': case 'hunt': case 'thunder': {
+              const name={food:'开饭',time:'回溯',hunt:'追击',thunder:'落雷'}[e.status];
+              const color=D.ARCHS[e.status].color;
+              addText(ab,tgt,pos,name,color,{size:13,dur:.7,pop:1});
+              addRing(ab,pos.x,chestY(pos),9,32,color,.38);
+              addBurst(ab,'arc',pos.x,chestY(pos),{school:'hex',fx:D.COMBO[e.status].art,r:25,dur:.4});
+              break;
+            }
+            case 'freeze': {
+              const v = vis(ab, e.target);
+              v.frozenUntil = Math.max(v.frozenUntil, e.at + e.dur);
               addText(ab, tgt, pos, '冻结!', '#b9e9ff', { size: 13, dur: 0.9, pop: 1 });
               addBurst(ab, 'shard', pos.x, chestY(pos), { school: 'ice', r: 26, dur: 0.48 });
               addRing(ab, pos.x, chestY(pos), 10, 42, '#b9e9ff', 0.5);
               addParticles(ab, pos.x, chestY(pos), ['#c9eeff', '#ffffff'], 6, 60, { shape: 'shard', grav: 60, life: 0.36 });
               if (sfxGap('freeze', 0.12)) G.SFX.play('freeze');
               break;
+            }
             case 'mark':
               addText(ab, tgt, pos, 'X 标记', '#ffd98a', { size: 11.5, dur: 0.78 });
               addBurst(ab, 'arc', pos.x, chestY(pos), { school: 'axe', fx: 'x-mark', r: 24, dur: 0.38 });
@@ -1226,7 +1273,7 @@
           const su = b.unit(e.unit);
           const owner = e.owner ? b.unit(e.owner) : null;
           if (!su) break;
-          const pos = unitPos(b, su);
+          const pos = unitPos(ab, su);
           vis(ab, su.uid);
           const isMirror = su.summonType === 'mirror';
           const sc = POW(isMirror ? 'star' : 'summon');
@@ -1234,7 +1281,7 @@
           addText(ab, su, pos, isMirror ? '镜像!' : '灵蝶!', isMirror ? '#ffb3e2' : '#d8bcff', { size: 12, dur: 0.85, pop: 1 });
           addParticles(ab, pos.x, chestY(pos), isMirror ? [sc.c1, sc.c3] : [sc.c1, sc.c3], 9, 46, { shape: isMirror ? 'spark' : 'bfly', grav: -20, life: 0.5, lifeRand: 0.2 });
           if (owner) pushTicker(ab, '<b>' + esc(tkName(owner)) + '</b> 召出了' + (isMirror ? '镜像' : '灵蝶') + '！');
-          G.SFX.play('summon');
+          if (sfxGap('summon', .28)) G.SFX.play('summon');
           break;
         }
         case 'expire': {
@@ -1245,7 +1292,7 @@
         }
         case 'revive': {
           if (!tgt) break;
-          const v = vis(ab, e.target); v.diedAt = null; v.hurtDur = 0.2; v.hurt = 0.2;
+          const v = vis(ab, e.target); v.diedAt = null; v.hp = e.hp; v.frozenUntil = 0;
           const pos = tgtPos; addText(ab, tgt, pos, '复活!', '#9fe7c2', { size: 19, dur: 1.1, pop: 1 });
           addRing(ab, pos.x, chestY(pos), 10, 78, '#9fe7c2', 0.7);
           addBurst(ab, 'plus', pos.x, chestY(pos), { school: 'heal', r: 36, dur: 0.62, big: true });
@@ -1256,7 +1303,8 @@
         }
         case 'death': {
           if (!tgt) break;
-          const v = vis(ab, e.target); if (v.diedAt == null) v.diedAt = vt;
+          const v = vis(ab, e.target); v.frozenUntil = 0;
+          if (v.diedAt == null) v.diedAt = vt;
           const pos = tgtPos;
           addBurst(ab, 'burst', pos.x, chestY(pos), { school: 'basic', r: 30, dur: 0.46 });
           addParticles(ab, pos.x, chestY(pos), [unitColor(tgt), '#fff1cf', '#8e819c'], pos.kind === 'summon' ? 8 : 16, 95, { shape: pos.kind === 'summon' ? 'bfly' : 'px', life: 0.4 });
@@ -1281,12 +1329,16 @@
     ab.vt += dt;
     for (const uid of Object.keys(ab.vis)) {
       const v = ab.vis[uid];
-      if (v.lunge > 0) v.lunge = Math.max(0, v.lunge - dt);
       if (v.hurt > 0) v.hurt = Math.max(0, v.hurt - dt);
-      if (v.cast > 0) v.cast = Math.max(0, v.cast - dt);
       if (v.atk > 0) v.atk = Math.max(0, v.atk - dt);
-      if (v.kick > 0) v.kick = Math.max(0, v.kick - dt);
-      if (v.ult > 0) v.ult = Math.max(0, v.ult - dt);
+      if (v.ult > 0) {
+        v.ult = Math.max(0, v.ult - dt);
+        if (!v.ultRel && ab.vt >= v.ultHitAt - 0.05) {
+          v.ultRel = true;
+          const u = ab.battle.unit(uid);
+          heroUltRelease(ab, u, unitPos(ab, u));
+        }
+      }
     }
     for (const t of ab.texts) { t.age += dt; t.y -= t.vy * dt; t.x += t.vx * dt; t.vy *= (1 - 1.6 * dt); }
     ab.texts = ab.texts.filter((t) => t.age < t.dur);
@@ -1302,6 +1354,13 @@
     for (const r of ab.rings) r.age += dt;
     ab.rings = ab.rings.filter((r) => r.age < r.dur);
     drainDeferred(ab);
+    // 无待播快照时回到引擎终值，包括镜像刷新与首领主动清盾。
+    const decay = Math.exp(-dt * 10);
+    for (const u of ab.battle.units) {
+      const v = vis(ab, u.uid);
+      if (ab.vt >= v.hpAt) { v.hp = u.hp; v.shield = u.shield; }
+      v.trailHp = v.hp + Math.max(0, v.trailHp - v.hp) * decay;
+    }
   }
 
   /* ---------------- 绘制 ---------------- */
@@ -1317,14 +1376,20 @@
     ctx.restore();
   }
 
+  // 以每次出手的命中帧为位移峰值。两段缓动让起步、停顿和收势的速度连续。
+  function pulse(elapsed, peak, end) {
+    if (elapsed <= 0 || elapsed >= end) return 0;
+    return smooth(elapsed < peak ? elapsed / peak : (end - elapsed) / (end - peak));
+  }
+
   function drawUnits(ab) {
     const ctx = ab.ctx, b = ab.battle, vt = ab.vt;
     const list = [];
     for (const u of b.units) {
-      const pos = unitPos(b, u), v = vis(ab, u.uid);
+      const pos = unitPos(ab, u), v = vis(ab, u.uid);
       let alpha = 1, fade = 0, down = null;
-      // 战斗结束到结算（含结算转身全程）角色与镜像不淡出、不隐藏，避免状态切换时闪没或打断转身
-      const endHold = ab.done && pos.kind !== 'mob';
+      // 保留双方本体做结算转身，已消失的镜像和灵蝶不再重新出现。
+      const endHold = ab.done && pos.kind === 'hero';
       if (!u.alive && v.diedAt != null) {
         if (pos.kind === 'mob') {
           // 小怪阵亡：先播 8 帧倒地动画（0.40s），停 0.18s，再淡出 0.24s；不上浮
@@ -1336,8 +1401,6 @@
           fade = (vt - v.diedAt) / 0.58; if (fade >= 1) continue; alpha = Math.max(0, 1 - fade);
         }
       }
-      // 阵亡事件还在命中延迟里（diedAt 尚未落地）时保持可见：继续当前动作，等事件到达再播受击/倒地/淡出
-      if (!u.alive && v.diedAt == null && pos.kind === 'mob') down = 0;
       if (u.kind === 'summon' && u.summonType === 'butterfly') {
         // 灵蝶的悬停中心
         pos.hoverY = pos.y - 60 + Math.sin(vt * 4 + v.phase) * 4;
@@ -1355,36 +1418,50 @@
       const u = it.u, pos = it.pos, v = it.v;
       const dir = u.side === 'left' ? 1 : -1;
       let dx = 0, dy = 0;
-      if (it.enter < 1) dy += (1 - it.enter) * 14;
-      if (v.lunge > 0) {
-        const amp = v.lungeAmp != null ? v.lungeAmp : (pos.kind === 'hero' ? 15 : pos.kind === 'mirror' ? 6 : pos.kind === 'mob' ? 9 : 7);
-        dx += dir * Math.sin(Math.PI * (1 - v.lunge / 0.28)) * amp;
+      if (it.enter < 1) dy += (1 - smooth(it.enter)) * 14;
+      if (v.atk > 0 || v.ult > 0) {
+        const meta = atkMetaOf(u);
+        const elapsed = v.ult ? v.ultDur - v.ult : v.atkDur - v.atk;
+        const peak = elapsed + (v.ult ? v.ultHitAt : v.releaseAt) - vt;
+        const stride = pulse(elapsed, peak, Math.min(v.ult ? v.ultDur : v.atkDur, peak + 0.32));
+        dx += dir * (meta.lunge > 3 ? meta.lunge : -3) * stride;
+        if (!meta.proj) dy -= 1.5 * stride;
       }
-      if (v.kick > 0) dx -= dir * Math.sin(Math.PI * (1 - v.kick / 0.16)) * 4;
-      const hp0 = (v.hurt > 0 && v.hurtDur > 0) ? clamp(1 - v.hurt / v.hurtDur, 0, 1) : 0;
-      if (v.hurt > 0) dx += Math.sin(vt * 88 + pos.x * 0.3) * 2.4 * (hp0 < 0.35 ? 1 - hp0 / 0.35 : 0);
-      // v41 受击后坐位移：整只往后弹一下再回落（看得出被打；与受击半转帧同步）
-      if (v.hurt > 0 && v.hurtDur > 0) {
-        const rec = Math.sin(Math.PI * Math.min(1, hp0 / 0.62));
-        dx -= dir * 8 * rec;
-        dy -= 1.6 * rec;
+      const hp0 = v.hurt ? clamp(1 - v.hurt / v.hurtDur, 0, 1) : 0;
+      if (v.hurt) {
+        const recoil = pulse(hp0, 0.19, 0.76) * (v.hurtPose ? 1 : 0.5);
+        dx -= dir * v.recoil * recoil;
+        dy -= 1.5 * recoil;
       }
       if (it.fade > 0) dy = -20 * it.fade;
       const flash = (v.hurt > 0 && hp0 < 0.1) ? Math.min(0.2, (0.1 - hp0) * 2.4) : 0; // 受击不再整只刷白：只在刚挨打的一瞬轻闪，让半转与受击表情看得清
       // 影子
       if (pos.kind === 'butterfly') {
-        ctx.save(); ctx.fillStyle = 'rgba(8,6,14,.22)'; ctx.beginPath(); ctx.ellipse(pos.x, pos.y - 4, 12, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        A.drawButterfly(ctx, pos.x + dx, pos.hoverY + dy, SPRITE.butterfly, '#c39bff', '#f5e9ff', vt * 7.5 + v.phase, it.alpha * 0.95);
+        if (pos.y > HORIZON + 10 && pos.y < H) {
+          ctx.save(); ctx.fillStyle = 'rgba(8,6,14,.22)'; ctx.beginPath(); ctx.ellipse(pos.x, pos.y - 4, 10, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+        A.drawButterfly(ctx, pos.x + dx, pos.hoverY + dy, pos.scale, '#c39bff', '#f5e9ff', vt * 7.5 + v.phase, it.alpha * 0.95);
         if (v.hurt > 0.12) {
           ctx.save(); ctx.globalAlpha = it.alpha * 0.4; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(pos.x + dx, pos.hoverY + dy, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         }
       } else if (pos.kind === 'mob') {
-        // 小怪：待机摆动帧 / 攻击动作帧（每只妖怪自己的画法），受击时压扁抖一下
-        // hurt 传 0..1 的进度：小怪按自己的受击帧画（后仰 + ＞＜ 眼），不是翻转贴图
-        const pose = { t: vt, atk: v.atk > 0 ? clamp(1 - v.atk / v.atkDur, 0, 1) : null, phase: v.phase, hurt: v.hurt > 0 ? clamp(1 - v.hurt / (v.hurtDur || 0.5), 0, 1) : null, down: it.down, ent: ab.done ? 9 : vt };
-        ctx.save(); ctx.fillStyle = 'rgba(8,6,14,.36)'; ctx.beginPath(); ctx.ellipse(pos.x + dx * 0.4, pos.y - 2, 26, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-        A.drawMobSprite(ctx, u.art, pos.x + dx, pos.y + dy, SPRITE.mob, { flash, alpha: it.alpha, pose, dir });
-        if (u.frozenUntil > b.time) freezeMark(ctx, pos.x, pos.y, 0.62);
+        // 保留旧版像素绘制作为旧档和图集未加载时的兜底。
+        const pose = { t: vt, atk: v.atk > 0 ? clamp(1 - v.atk / v.atkDur, 0, 1) : null, phase: v.phase, hurt: v.hurtPose && v.hurt > 0 ? hp0 : null, down: it.down, ent: ab.done ? 9 : vt };
+        ctx.save(); ctx.fillStyle = 'rgba(8,6,14,.36)'; ctx.beginPath(); ctx.ellipse(pos.x + dx * 0.4, pos.y - 2, pos.boss?53:26, 5.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        const bank=G.TRIAL_ART;
+        if (b.trial && bank?.entries[u.mobId] && bank.load(u.mobId).naturalWidth) {
+          const w=pos.boss?148:61, img=bank.sprite(u.mobId,w*2);
+          const f=bank.entries[u.mobId], h=w*Math.min(1,f[4]/f[3]);
+          const y=pos.y+dy-(w+h)/2;
+          ctx.save();ctx.globalAlpha=it.alpha;
+          ctx.drawImage(img,pos.x+dx-w/2,y,w,w);
+          if (u.alive && v.frozenUntil<=b.time && u.nextAttackAt-b.time<.22){
+            ctx.strokeStyle=pos.boss?'#ffc266':'#ff857a';ctx.lineWidth=2;
+            ctx.beginPath();ctx.ellipse(pos.x,pos.y-2,w*.38,5,0,-Math.PI/2,Math.PI*(1.5-2*clamp((u.nextAttackAt-b.time)/.22,0,1)));ctx.stroke();
+          }
+          ctx.restore();
+        } else A.drawMobSprite(ctx, u.art, pos.x + dx, pos.y + dy, SPRITE.mob, { flash, alpha: it.alpha, pose, dir });
+        if (v.frozenUntil > b.time) freezeMark(ctx, pos.x, pos.y, 0.62);
       } else {
         const isMirror = pos.kind === 'mirror';
         const block = isMirror ? SPRITE.mirror : SPRITE.hero;
@@ -1406,17 +1483,13 @@
         ctx.restore();
         // 大招演出：英雄专属施法场景 + 主修流派光环 + 出手瞬间爆发（不再是晃一下 / 飘字 / 闪白）
         if (v.ult > 0 && !ab.settling && u.kind === 'hero') {
-          const um = G.ART.heroAnimMeta(u.heroId, 'ult');
-          const utotal = um.total || um.dur;
-          const uh = (um.turnIn || 0) + um.dur * (um.hit != null ? um.hit : 0.45);
           drawUltCast(ctx, ab, u, pos, v);
-          drawSchoolAura(ctx, ab, u, pos, utotal - v.ult, utotal);
-          if (!v.ultRel && utotal - v.ult >= uh - 0.05) { v.ultRel = 1; heroUltRelease(ab, u, pos); }
+          drawSchoolAura(ctx, ab, u, pos, v.ultDur - v.ult, v.ultDur);
         }
         // 朝向：一直朝对手（侧面）。正面只出现在入场、正面大招演出（gemini / qwen / kimi）、结算；三者之间用手绘 3/4 帧逐张过渡。
         // 受击 = 半转身：先侧面挨打 → 手绘半转帧（h1..h6，表情画在半转角度上）→ 回侧面；不做整个人转正。
-        let pose = 'idle', pp = 0, frameImg = null, viewOpt = null;
-        const tfr = G.ART.turnFrames(u.heroId, 't', dir), hfr = G.ART.turnFrames(u.heroId, 'h', dir);
+        let pose = 'idle', pp = 0, frameImg = null;
+        const tfr = (ab.settling || vt < ab.openHold || v.ult) ? A.turnFrames(u.heroId, 't', dir) : null;
         if (ab.settling) {
           // 结算：双方（含败方）都用手绘转身帧（t1→t8）转正面，再正面亮相；结算全程不隐藏、不淡出、不打断
           const el = ab.vt - (ab.settleAt || 0);
@@ -1440,11 +1513,8 @@
               else { pose = 'ult'; pp = 1; }
             }
           } else { pose = 'ult'; pp = clamp(el / total, 0, 1); }
-        } else if (v.hurt > 0.02) {
-          const hp = clamp(1 - v.hurt / (v.hurtDur || 0.5), 0, 1);
-          const hu = G.ART.heroHurt(u.heroId, dir, hp);
-          if (hu && hu.img) frameImg = hu.img;
-          else { pose = 'hurt'; pp = hu && hu.rig != null ? hu.rig : hp; }
+        } else if (v.hurtPose && v.hurt > 0) {
+          pose = 'hurt'; pp = hp0;
         } else if (v.atk > 0) {
           pose = 'atk'; pp = v.atkDur ? clamp(1 - v.atk / v.atkDur, 0, 1) : 0.5;
         } else if (vt < ENTER_FRONT + (tfr ? tfr.length * ENTER_FR : 0)) {
@@ -1456,14 +1526,14 @@
             else { pose = 'front'; pp = 0; }
           }
         }
-        A.drawHeroSprite(ctx, u.heroId, pos.x + dx, pos.y + dy, block, { flash, alpha: it.alpha * (isMirror ? 0.8 : 1), pose, p: pp, t: vt, seed: v.phase, dir, frame: frameImg, view: viewOpt });
+        A.drawHeroSprite(ctx, u.heroId, pos.x + dx, pos.y + dy, block, { flash, alpha: it.alpha * (isMirror ? 0.8 : 1), pose, p: pp, t: vt, seed: v.phase, dir, frame: frameImg });
         if (isMirror) {
           // 镜像闪光
           ctx.save(); ctx.globalAlpha = it.alpha * 0.85; ctx.fillStyle = '#fff2fb';
           for (let k = 0; k < 4; k++) { const sx = pos.x + Math.sin(vt * 2.3 + k * 1.7) * 24, sy = pos.y - 62 + Math.cos(vt * 2 + k) * 32; ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2); }
           ctx.restore();
         }
-        if (u.frozenUntil > b.time) freezeMark(ctx, pos.x, pos.y, isMirror ? 0.8 : 1);
+        if (v.frozenUntil > b.time) freezeMark(ctx, pos.x, pos.y, isMirror ? 0.8 : 1);
         if (u.energy >= 100 && u.kind === 'hero') {
           // 充能满：脚边两粒星火提示可放大招
           ctx.save(); ctx.globalAlpha = 0.45 + 0.35 * Math.sin(vt * 7 + v.phase); ctx.fillStyle = '#ffe38a';
@@ -1489,13 +1559,34 @@
     });
   }
 
-  function drawBar(ctx, x, y, w, h, pct, fill) {
+  function drawBar(ctx, x, y, w, h, pct, fill, trail) {
     ctx.fillStyle = 'rgba(13,10,20,.86)'; roundRect(ctx, x - 1.5, y - 1.5, w + 3, h + 3, 3.5); ctx.fill();
     ctx.strokeStyle = 'rgba(255,244,220,.28)'; ctx.lineWidth = 1; roundRect(ctx, x - 1.2, y - 1.2, w + 2.4, h + 2.4, 3.4); ctx.stroke();
+    if ((trail - pct) * w > 0.5) {
+      ctx.fillStyle = '#f5c17c'; roundRect(ctx, x, y, w * trail, h, 2.2); ctx.fill();
+    }
     if (pct > 0) {
       ctx.fillStyle = fill; roundRect(ctx, x, y, Math.max(2, w * pct), h, 2.2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x + 1, y + 1, Math.max(0, w * pct - 2), Math.max(1, h * 0.18));
     }
+  }
+
+  // 构筑在一场内固定，星级和溢出只计算一次。
+  function buildTag(u) {
+    const cards = (u.loadout && u.loadout.cards) || {};
+    let total = 0;
+    Object.keys(cards).forEach((id) => { total += cards[id] || 0; });
+    const main = u.mainArch ? D.ARCHS[u.mainArch] : null;
+    let tag = '';
+    if (main) {
+      const n = E.archCounts(u.loadout)[u.mainArch] || 0;
+      let tier = 0;
+      (D.SYNERGIES[u.mainArch].steps || []).forEach((st, i) => { if (n >= st.need) tier = i + 1; });
+      const ovf = (typeof E.overflowFor === 'function') ? E.overflowFor(u.loadout, u.mainArch) : null;
+      if (ovf && ovf.maxed) tag = main.icon + ' ' + main.name + ' 满阶★' + (ovf.ov > 0 ? ' 溢出' + ovf.ov + '/' + ovf.cap : '') + ' · ' + total + '★';
+      else tag = main.icon + ' ' + main.name + (tier ? tier + '阶' : '') + ' · ' + total + '★';
+    } else tag = total + '★';
+    return tag;
   }
 
   function drawUnitHud(ab, it) {
@@ -1504,7 +1595,8 @@
     if (alpha <= 0.02) return;
     const isButterfly = pos.kind === 'butterfly';
     const g = hudGeom(u, pos, pos.hoverY);
-    const pct = clamp(Math.max(0, u.hp) / u.maxHp, 0, 1);
+    const { hp, shield } = it.v;
+    const pct = clamp(hp / u.maxHp, 0, 1);
     let fill = u.side === 'left' ? '#6ec28f' : '#e06a5e';
     if (pos.kind === 'mirror') fill = u.side === 'left' ? '#7fcfa0' : '#e9867c';
     if (isButterfly) fill = '#b998f2';
@@ -1518,7 +1610,7 @@
       if (u.kind === 'hero') nm = u.player ? ('你 · ' + (D.HERO_BY_ID[u.heroId] || D.HEROES[0]).name) : (u.ownerName || u.name);
       else if (pos.kind === 'mirror') nm = '镜像';
       else nm = u.name;
-      const fs = pos.kind === 'hero' ? 11 : (pos.kind === 'mirror' ? 9.5 : 9);
+      const fs = pos.boss ? 12 : pos.kind === 'hero' ? 11 : (pos.kind === 'mirror' ? 9.5 : 9);
       ctx.font = 'bold ' + fs + 'px "Microsoft YaHei","PingFang SC",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(14,10,20,.92)';
@@ -1529,8 +1621,8 @@
     // 状态小标签（护盾也算一条，不再单独压字）
     if (!isButterfly) {
       const chips = [];
-      if (u.shield > 0.5) chips.push(['盾' + Math.round(u.shield), '#dbe9f5', '#2c4a63']);
-      if (u.frozenUntil > b.time) chips.push(['冻', '#8fd3ee', '#214d69']);
+      if (shield > 0.5) chips.push(['盾' + Math.round(shield), '#dbe9f5', '#2c4a63']);
+      if (it.v.frozenUntil > b.time) chips.push(['冻', '#8fd3ee', '#214d69']);
       if (u.poison && u.poison.until > b.time && u.poison.stacks > 0) chips.push(['毒' + u.poison.stacks, '#e2f3ba', '#48662f']);
       if (u.burn && u.burn.until > b.time && u.burn.stacks > 0) chips.push(['灼' + u.burn.stacks, '#ffe0bf', '#7c4526']);
       if (u.markUntil > b.time) chips.push(['X', '#ffd0c4', '#7a2a22']);
@@ -1538,18 +1630,18 @@
       drawChipRow(ctx, chips, pos.x, g.chipsTop);
     }
     // 血条
-    drawBar(ctx, bx, g.hpTop, g.hpW, g.hpH, pct, fill);
+    drawBar(ctx, bx, g.hpTop, g.hpW, g.hpH, pct, fill, it.v.trailHp / u.maxHp);
     if (!isButterfly && pos.kind !== 'mob') {
       ctx.font = 'bold ' + (pos.kind === 'hero' ? 8.5 : 8) + 'px "Microsoft YaHei","PingFang SC",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(13,10,20,.9)';
-      const txt = Math.ceil(Math.max(0, u.hp)) + '/' + u.maxHp;
+      const txt = Math.ceil(Math.max(0, hp)) + '/' + u.maxHp;
       ctx.strokeText(txt, pos.x, g.hpTop + g.hpH / 2 + 0.5);
       ctx.fillStyle = '#fff8e9'; ctx.fillText(txt, pos.x, g.hpTop + g.hpH / 2 + 0.5);
     }
     // 护盾细条：贴在血条上沿，不另占一行
-    if (u.shield > 0.5 && !isButterfly) {
-      const sw = clamp(u.shield / u.maxHp, 0, 1) * g.hpW;
+    if (shield > 0.5 && !isButterfly) {
+      const sw = clamp(shield / u.maxHp, 0, 1) * g.hpW;
       ctx.fillStyle = '#d7e9f7';
       ctx.fillRect(bx + 1, g.hpTop + 1, Math.max(2, Math.min(g.hpW - 2, sw)), Math.max(1.5, g.hpH * 0.22));
     }
@@ -1567,24 +1659,13 @@
     }
     // 流派与星级：血条与能量条下方独立一行
     if (u.kind === 'hero') {
-      const cards = (u.loadout && u.loadout.cards) || {};
-      let total = 0;
-      Object.keys(cards).forEach((id) => { total += cards[id] || 0; });
-      const main = u.mainArch ? D.ARCHS[u.mainArch] : null;
-      let tag = '';
-      if (main) {
-        const n = E.archCounts(u.loadout)[u.mainArch] || 0;
-        let tier = 0;
-        (D.SYNERGIES[u.mainArch].steps || []).forEach((st, i) => { if (n >= st.need) tier = i + 1; });
-        const ovf = (typeof E.overflowFor === 'function') ? E.overflowFor(u.loadout, u.mainArch) : null;
-        if (ovf && ovf.maxed) tag = main.icon + ' ' + main.name + ' 满阶★' + (ovf.ov > 0 ? ' 溢出' + ovf.ov + '/' + ovf.cap : '') + ' · ' + total + '★';
-        else tag = main.icon + ' ' + main.name + (tier ? tier + '阶' : '') + ' · ' + total + '★';
-      } else tag = total + '★';
+      if (!it.v.tag) it.v.tag = buildTag(u);
+      const tag = it.v.tag;
       ctx.font = 'bold 8.5px "Microsoft YaHei","PingFang SC",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(14,10,20,.92)';
       ctx.strokeText(tag, pos.x, g.tagY);
-      ctx.fillStyle = main ? '#ffe4c4' : '#efe3d2';
+      ctx.fillStyle = u.mainArch ? '#ffe4c4' : '#efe3d2';
       ctx.fillText(tag, pos.x, g.tagY);
     }
     ctx.restore();
@@ -2149,19 +2230,22 @@
       const u = ab.battle.unit(sp.uid);
       let px = sp.x, py = sp.y, alive = false, isHero = false, side = 'left';
       if (u && u.alive) {
-        const pos = unitPos(ab.battle, u), g = hudGeom(u, pos);
+        const pos = unitPos(ab, u), g = hudGeom(u, pos);
         isHero = u.kind === 'hero';
         side = u.side || 'left';
         px = pos.x;
         // 英雄台词挂在名牌之上，绝不压名牌和血条
-        py = isHero ? (g.nameY - 12) : (g.top - 46);
+        py = isHero ? (g.floatY - 22) : (g.top - 46);
         alive = true;
       }
       const al = Math.min(clamp(used / 0.14, 0, 1), clamp(left / 0.4, 0, 1)) * (alive ? 1 : clamp(left / 1.2, 0.5, 1));
       if (al <= 0.01) continue;
       const maxTextW = isHero ? 168 : 146;
-      const lines = wrapSayLines(ctx, sp.text, maxTextW);
-      const textW = Math.max.apply(null, lines.map((ln) => ctx.measureText(ln).width));
+      if (!sp.lines) {
+        sp.lines = wrapSayLines(ctx, sp.text, maxTextW);
+        sp.width = Math.max(...sp.lines.map(ln => ctx.measureText(ln).width));
+      }
+      const lines = sp.lines, textW = sp.width;
       const lineH = 12.5;
       const bw = Math.ceil(textW + 14), bh = Math.ceil(lines.length * lineH + 8);
       // 英雄气泡限制在己方半场（左半场不超过 x=216，右半场不低于 x=214）
@@ -2207,7 +2291,7 @@
           if (fade <= 0.02) continue;
         }
       }
-      const pos = unitPos(b, u);
+      const pos = unitPos(ab, u);
       const enter = clamp(vt / 0.5, 0, 1);
       const cx = Math.round(pos.x), gy = Math.round(pos.y + 2);
       for (let ai = 0; ai < aw.archs.length; ai++) {
@@ -2282,15 +2366,38 @@
     drawUnits(ab);
     drawFx(ab);
     drawSay(ab);
+    const b=ab.battle, tr=b.trial;
+    if(tr){
+      const out=document.getElementById('trial-live');
+      if(!out)return;
+      const {boss,stats}=tr;
+      // 奖励档位与画面血条同步。清场后仍取引擎含额外奖励的结算值。
+      const p = tr.foes.some(u => ab.vis[u.uid].hpAt > ab.vt)
+        ? G.TRIALS.score(b.round, tr.foes.map(u => ({ maxHp: u.maxHp, hp: ab.vis[u.uid].hp })))
+        : tr.award();
+      if (ab.rewardStage!==p.stage) {
+        ab.rewardStage=p.stage;
+        document.querySelectorAll('.ladder53 span').forEach((el,i)=>el.classList.toggle('hit',i===p.stage));
+      }
+      const amount=GAME.hpLabel(p)+' · '+p.guaranteed+'金'+(p.fixed?' + '+p.fixed+'张':'');
+      let note='整组剩余';
+      if(boss?.alive){
+        if(b.round===6)note=stats.started?'追加 '+stats.blades+' 刀':'裁切 '+Math.max(0,12-b.time).toFixed(1)+'s';
+        if(b.round===9){const n=stats.turned?3:4;note='回击 '+(boss.hitsTaken%n)+'/'+n;}
+        if(b.round===12)note=tr.due?(tr.due<=b.time?'冻结延迟':'破盾 '+(tr.due-b.time).toFixed(1)+'s'):'已破盾 '+stats.breaks+'/2';
+      }
+      const message=(note==='整组剩余'?'':note+'　')+'怪物剩 '+amount;
+      if(out.textContent!==message)out.textContent=message;
+      out.classList.toggle('charging',!!tr.due && !!boss?.alive);
+    }
   }
 
   /* ---------------- 生命周期 ---------------- */
-  function finishBattle(ab) {
-    if (ab.done) return;
-    ab.done = true; ab.endVt = ab.vt; ab.settling = false; ab.settleAt = 0; ab.endAt = 0;
+  function announceResult(ab) {
     const r = ab.battle.result || { playerWon: false, duration: ab.battle.time };
     const won = !!r.playerWon;
-    showBanner(ab, won ? '胜利！' : '惜败', won ? '#ffe4a6' : '#ffb4a6');
+    const banner=r.trial ? (r.trial.clear?'已清场':'怪物余血 '+GAME.hpLabel(r.trial)) : (won?'胜利！':'惜败');
+    showBanner(ab, banner, won ? '#ffe4a6' : '#ffb4a6');
     pushTicker(ab, won ? '<b>战斗胜利！</b>用时 ' + Number(r.duration || 0).toFixed(1) + ' 秒。' : '<b>战斗失利。</b>用时 ' + Number(r.duration || 0).toFixed(1) + ' 秒。');
     if (!ab.skipped) addRing(ab, CX, HORIZON + 8, 26, 200, won ? '#ffe4a6' : '#ffb4a6', 0.7);
     G.SFX.play(won ? 'win' : 'lose');
@@ -2303,8 +2410,6 @@
     active = null;
     ab.cancelled = true;
     if (ab.raf) cancelAnimationFrame(ab.raf);
-    if (ab.bannerTimer) clearTimeout(ab.bannerTimer);
-    if (ab.awakenTimer) clearTimeout(ab.awakenTimer);
     if (typeof cb === 'function') cb(result);
   }
 
@@ -2313,15 +2418,15 @@
     if (!ab.done || ab.settling) return;
     const elapsed = ab.vt - (ab.endVt || 0);
     if (elapsed < SETTLE_PRE_MIN) return;
-    if (ab.skipped) { ab.settling = true; ab.settleAt = ab.vt; ab.endAt = ab.vt; return; }
-    const dqLeft = !!(ab.dq && ab.dq.length);
+    if (ab.dq.length) return;
     let busy = false;
     for (const u of ab.battle.units) {
       if (u.kind !== 'hero') continue;
       const v = ab.vis[u.uid];
       if (v && (v.ult > 0.02 || v.hurt > 0.02 || v.atk > 0.02)) { busy = true; break; }
     }
-    if ((dqLeft || busy) && elapsed < SETTLE_PRE_MAX) return;
+    if (busy && elapsed < SETTLE_PRE_MAX) return;
+    announceResult(ab);
     ab.settling = true; ab.settleAt = ab.vt;
     let settleN = 4;
     for (const u of ab.battle.units) {
@@ -2333,25 +2438,46 @@
     ab.endAt = ab.settleAt + settleN * SETTLE_FR + SETTLE_FRONT_HOLD;
   }
 
+  function playStep(ab, dt) {
+    if (!ab.done && ab.vt >= ab.openHold) {
+      // 大招起手、收势平滑进出慢镜，同屏多个大招不叠乘。
+      let slow = 1;
+      for (const k in ab.vis) {
+        const v = ab.vis[k];
+        if (!v.ult) continue;
+        const elapsed = v.ultDur - v.ult;
+        const focus = clamp(Math.min(elapsed / 0.10, (v.ultHitAt - ab.vt + 0.10) / 0.20), 0, 1);
+        slow = Math.min(slow, 1 - 0.7 * smooth(focus));
+      }
+      ab.acc += dt * PLAY_RATE * slow;
+      const stepDt = E.STEP_DT || (1 / 60);
+      while (ab.acc >= stepDt && !ab.battle.finished) {
+        ab.acc -= stepDt;
+        handleEvents(ab, ab.battle.step(stepDt));
+      }
+      if (ab.battle.finished) { ab.done = true; ab.endVt = ab.vt; }
+    }
+    updateFx(ab, dt);
+    if (ab.done) maybeStartSettle(ab);
+  }
+
   function tick(ab, dtReal) {
     if (!ab || ab.cancelled) return;
-    if (!ab.done && ab.vt >= (ab.openHold || 0)) {
-      // 开场入场亮相 + 手绘转身帧播完前（ab.vt < openHold）不推进战斗时钟，避免第一下普攻把转身截在半途
-      // 大招前摇期间战斗节奏放慢，留时间看清起手与爆发
-      let slow = 1;
-      for (const k in ab.vis) { const vv = ab.vis[k]; if (vv.ult > 0 && vv.ultDur > 0 && vv.ult > vv.ultDur * 0.52) { slow = 0.3; break; } }
-      ab.acc += dtReal * ab.speed * slow;
-      const stepDt = E.STEP_DT || (1 / 60); let n = 0;
-      while (ab.acc >= stepDt && n < 24 && !ab.battle.finished) {
-        ab.acc -= stepDt; n++;
-        const events = ab.battle.step(stepDt);
-        handleEvents(ab, events);
-      }
-      if (ab.acc > 0.3) ab.acc = 0.3;
-      if (ab.battle.finished && !ab.done) finishBattle(ab);
+    // 横幅和音效限频按未暂停的真实秒数计算，不被倍速压缩。
+    ab.elapsed += dtReal;
+    if (ab.bannerUntil && ab.elapsed >= ab.bannerUntil) {
+      ab.bannerEl.classList.remove('show');
+      ab.bannerUntil = 0;
     }
-    updateFx(ab, dtReal);
-    if (ab.done) maybeStartSettle(ab);
+    if (ab.awakenText && ab.elapsed >= 1.7) {
+      if (!ab.done && !ab.bannerUntil) showBanner(ab, ab.awakenText, '#fff1c0');
+      ab.awakenText = null;
+    }
+    // 倍速同时加快动作和战斗。小步推进防止慢设备或 4× 跨过飞弹、命中和死亡。
+    // 开场、结算转身保留阅读时间，每次浏览器刷新只绘制一次。
+    const dt = dtReal * (ab.vt < ab.openHold || ab.settling ? 1 : ab.speed);
+    const steps = Math.ceil(dt * 60 - 1e-8);
+    for (let i = 0; i < steps; i++) playStep(ab, dt / steps);
     if (!ab._noDraw) draw(ab);
   }
 
@@ -2372,8 +2498,6 @@
     if (active) {
       active.cancelled = true;
       if (active.raf) cancelAnimationFrame(active.raf);
-      if (active.bannerTimer) clearTimeout(active.bannerTimer);
-      if (active.awakenTimer) clearTimeout(active.awakenTimer);
       active = null;
     }
   }
@@ -2384,6 +2508,7 @@
     if (!canvas) return null;
     const setup = opts.mode === 'pve' ? GAME.getPveBattle() : GAME.getPvpBattle();
     if (!setup) return null;
+    if(setup.trial && G.TRIAL_ART) for(const m of setup.right) G.TRIAL_ART.load(m.mobId);
     const battle = new E.Battle(setup);
     // 按 英雄+朝向 预载本场双方新版整帧动画 + 18 组特效帧
     battle.units.forEach(function (u) {
@@ -2394,10 +2519,11 @@
     const ab = {
       battle, ctx, mode: opts.mode, onFinish: opts.onFinish, raf: 0, last: performance.now(), speed: 1, acc: 0,
       cancelled: false, done: false, settling: false, dispatched: false, skipped: false, endAt: 0, settleAt: 0, vt: 0,
-      vis: {}, texts: [], bolts: [], bursts: [], particles: [], rings: [], lines: [], _fslot: {}, dq: [], says: [], endVt: 0,
-      bannerEl: document.getElementById('cast-banner'), tickerEl: document.getElementById('battle-ticker'), bannerTimer: null, awakenTimer: null,
+      vis: {}, flySlots: {left: [], right: []}, texts: [], bolts: [], bursts: [], particles: [], rings: [], lines: [], _fslot: {}, dq: [], says: [], endVt: 0,
+      bannerEl: document.getElementById('cast-banner'), tickerEl: document.getElementById('battle-ticker'), elapsed: 0, bannerUntil: 0, paused: false,
     };
     active = ab;
+    for (const u of battle.units) vis(ab, u.uid);
     // 开场停表：入场正面亮相（ENTER_FRONT）+ 转身 turn_4→turn_1（每帧 ENTER_FR）全部播完后才开始出手
     let openTurn = 0;
     battle.units.forEach(function (u) {
@@ -2417,7 +2543,8 @@
       ab.awakenByUid[u.uid] = { arch: list[0].id, ov: list[0].ov || 0 };
     });
     showBanner(ab, opts.mode === 'pve' ? '试炼开始' : '对战开始', '#ffe4a6');
-    pushTicker(ab, opts.mode === 'pve' ? '试炼开始，击败全部小怪！' : '战斗开始！');
+    G.SFX.play('battle');
+    pushTicker(ab, opts.mode === 'pve' ? (setup.trial?'怪物总余血越低，奖励越多。点档位查看规则。':'试炼开始，击败全部小怪！') : '战斗开始！');
     // 开局对话：我方英雄开场先报一句自己的台词（气泡停留 3.2 秒，够读完）
     if (opts.introText) {
       const pu = battle.units.find(function (u) { return u.kind === 'hero' && u.player; });
@@ -2430,28 +2557,32 @@
         const aw = u.kind === 'hero' ? ab.awakenByUid[u.uid] : null;
         if (aw) names.push((u.player ? '' : '对手 ') + D.ARCHS[aw.arch].name + (aw.ov > 0 ? '·溢出' + aw.ov : ''));
       });
-      if (names.length) {
-        ab.awakenTimer = setTimeout(function () { if (active === ab && !ab.done && !ab.cancelled) showBanner(ab, '满阶觉醒 · ' + names.slice(0, 2).join(' / '), '#fff1c0'); }, 1700);
-      }
+      if (names.length) ab.awakenText = '满阶觉醒 · ' + names.slice(0, 2).join(' / ');
     }
     ab.raf = requestAnimationFrame(frame);
-    return { battle, setSpeed: function (n) { if (active === ab) ab.speed = n; } };
+    return { battle, setSpeed: function (n) { if (active === ab) setSpeed(n); } };
   }
 
   function skip() {
     const ab = active;
-    if (!ab || ab.done) return;
+    if (!ab || ab.dispatched) return;
     ab.skipped = true;
     const stepDt = E.STEP_DT || (1 / 60);
     let guard = 0;
     while (!ab.battle.finished && guard++ < 10000) ab.battle.step(stepDt, true);
     if (!ab.battle.finished) { ab.battle.timedOut = true; ab.battle._finish(ab.battle._judgeByHp(), null); }
-    finishBattle(ab);
+    if (!ab.settling) announceResult(ab);
     dispatchFinish(ab);
   }
-  function setSpeed(n) { if (active) active.speed = n; }
+  function setSpeed(n) { if (active && Number.isFinite(n) && n > 0) active.speed = Math.min(4, n); }
   // 暂停/恢复演出（暂停时仍可用 advance 手动推进并重绘，便于逐帧核对）
-  function setPaused(p) { if (active) { active.paused = !!p; active.last = performance.now(); } }
+  function setPaused(p, byPlayer = false) {
+    if (!active) return;
+    if (byPlayer) active.playerPaused = !!p;
+    else active.modalPaused = !!p;
+    active.paused = !!(active.playerPaused || active.modalPaused);
+    active.last = performance.now();
+  }
 
   // 手动推进并重绘（页面被后台挂起、rAF 暂停时，用于逐帧核对真实战斗画面）
   function advance(sec) {
@@ -2476,12 +2607,12 @@
     const add = (kind, uid, x, y, w, h, label) => items.push({ kind, uid, label, x: x - w / 2, y: y - h / 2, w, h });
     for (const u of b.units) {
       if (!u.alive) continue;
-      const pos = unitPos(b, u);
+      const pos = unitPos(ab, u);
       const hoverY = pos.kind === 'butterfly' ? (pos.y - 60) : 0;
       const g = hudGeom(u, pos, hoverY);
       const cls = pos.kind;
       const sw = cls === 'hero' ? 64 * SPRITE.hero : cls === 'mirror' ? 64 * SPRITE.mirror : cls === 'mob' ? 64 * SPRITE.mob : 20;
-      const sh = cls === 'hero' ? 80 * SPRITE.hero : cls === 'mirror' ? 80 * SPRITE.mirror : cls === 'mob' ? 61 * SPRITE.mob : 20;
+      const sh = cls === 'hero' ? 80 * SPRITE.hero : cls === 'mirror' ? 80 * SPRITE.mirror : cls === 'mob' ? 61 * SPRITE.mob : 40 * pos.scale;
       items.push({ kind: 'sprite', uid: u.uid, label: tkName(u), x: pos.x - sw / 2, y: g.top, w: sw, h: sh });
       if (pos.kind === 'butterfly') continue;
       let nm, fs;
@@ -2494,7 +2625,7 @@
       add('hud', u.uid, pos.x, g.nameY, ctx.measureText(nm).width + 4, fs + 3, nm);
       add('hud', u.uid, pos.x, g.hpTop + g.hpH / 2, g.hpW, g.hpH, 'hp');
       if (u.kind === 'hero') { add('hud', u.uid, pos.x, g.energyTop + 2, g.energyW, 6, 'energy'); add('hud', u.uid, pos.x, g.tagY, 86, 11, 'tag'); }
-      if (u.shield > 0.5 || (u.frozenUntil > b.time) || (u.poison && u.poison.until > b.time && u.poison.stacks > 0) || (u.burn && u.burn.until > b.time && u.burn.stacks > 0) || (u.markUntil > b.time) || u.pendingStrike) {
+      if (ab.vis[u.uid].shield > 0.5 || (ab.vis[u.uid].frozenUntil > b.time) || (u.poison && u.poison.until > b.time && u.poison.stacks > 0) || (u.burn && u.burn.until > b.time && u.burn.stacks > 0) || (u.markUntil > b.time) || u.pendingStrike) {
         add('hud', u.uid, pos.x, g.chipsTop + 5.5, 46, 11, 'chips');
       }
       ctx.restore();

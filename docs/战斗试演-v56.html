@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../">
+<title>擂台试演 · 选技大乱斗</title>
+<style>
+:root{color-scheme:dark;--bg:#211e30;--gold:#ffda8a;--dim:#c4bbd2;--edge:#464054}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 50% 0%,#393047,#12121f 76%);color:#fff5de;font:15px/1.5 "Microsoft YaHei","PingFang SC",sans-serif}
+main{width:min(548px,100%);margin:auto;padding:clamp(10px,3vw,20px)}
+header,nav,.controls,.times,.pair,label{display:flex;align-items:center;gap:8px}
+header,.pair,.times{justify-content:space-between}
+h1{font:900 25px/1.4 "SimSun",serif;letter-spacing:2px;margin:0}
+header a{color:var(--gold);text-decoration:none;font-weight:bold;font-size:14px}
+h1 span{background:linear-gradient(#ffeaba,#efaa49);color:#342133;font-size:20px;display:inline-grid;place-items:center;width:33px;height:33px;border-radius:9px;letter-spacing:0}
+nav{margin:14px 0 12px}
+button,select{background:#2d293e;border:1px solid #564e68;border-radius:9px;color:inherit;font-family:inherit;font-size:14px;font-weight:bold;cursor:pointer;min-width:0;height:39px;padding:0 11px;touch-action:manipulation}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #93deff;outline-offset:2px}
+button:hover:not(:disabled),select:hover{border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+nav button{flex:1}
+button[aria-pressed=true]{background:#463336;color:var(--gold);border-color:#d4a56b}
+section{border:1px solid var(--edge);border-radius:16px;overflow:hidden;box-shadow:0 12px 38px #08071355;background:var(--bg)}
+.pair{height:65px;padding:0 15px;background:linear-gradient(105deg,#30273e,#232237)}
+.pair>strong{font:italic 900 19px Georgia;color:#b3a0b0}
+label{flex:1;min-width:0}
+label:last-child{justify-content:flex-end}
+label img{width:40px;aspect-ratio:1;object-fit:cover;border-radius:10px;background:linear-gradient(130deg,#ffe8ae,#968298);border:1px solid #e7c190}
+label:last-child img{background:linear-gradient(130deg,#b0e7ff,#907ba6);border-color:#9fcfef}
+select{flex:1;max-width:132px;height:34px;padding:0 5px}
+select:disabled{opacity:1;cursor:default}
+.stage{position:relative}
+canvas{display:block;width:100%;height:auto}
+#cast-banner{position:absolute;top:5px;left:50%;transform:translateX(-50%);max-width:95%;background:#161322e6;border:1px solid #96849c;border-radius:18px;opacity:0;transition:opacity .12s;font-weight:bold;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 11px}
+#cast-banner.show{opacity:1}
+#battle-ticker{padding:9px 13px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#1a1827;min-height:38px}
+#battle-ticker b,.times b{color:var(--gold)}
+.times{font-size:13px;color:var(--dim);padding:10px 14px 0;flex-wrap:wrap}
+.times b{font:700 17px ui-monospace,Consolas,monospace;letter-spacing:-.4px}
+.controls{padding:11px 14px 14px}
+.controls button{flex:1;padding:0 4px}
+#pause,#restart{flex:1.45}
+#pause{color:#321f28;background:linear-gradient(145deg,#ffe49b,#f2b568);border-color:#f3c678}
+#sound{height:30px;padding:0 9px;font-size:12px}
+p{color:var(--dim);font-size:13px;margin:13px 4px 0}
+#hint{color:#f2e6d5}
+@media(max-width:380px){
+  button,select{font-size:13px;padding:0 5px}label img{width:32px}
+  .pair,.controls,.times{padding-inline:9px}nav,.pair,.times,.controls,label{gap:5px}
+  .times{font-size:12px}.times b{font-size:15px}#battle-ticker{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span>灯</span> 擂台试演</h1><a href="index.html">进入游戏 ↗</a></header>
+<nav aria-label="试演场景">
+  <button data-scene="duel">自由切磋</button>
+  <button data-scene="swarm">灵蝶混战</button>
+  <button data-scene="boss">首领试炼</button>
+</nav>
+<section>
+  <div class="pair">
+    <label><img alt=""><select id="left" aria-label="左侧选手"></select></label>
+    <strong>VS</strong>
+    <label><select id="right" aria-label="右侧对手"></select><img alt=""></label>
+  </div>
+  <div class="stage"><canvas width="860" height="680" id="battle-canvas" aria-label="战斗画面"></canvas><div id="cast-banner"></div></div>
+  <div id="battle-ticker"></div>
+  <div class="times">
+    <span>战斗 <b id="logic">0.0</b> 秒</span><span>观看 <b id="watch">0.0</b> 秒</span>
+    <button id="sound" data-action="toggle-sound">开音效</button>
+  </div>
+  <div class="controls">
+    <button id="pause">暂停</button>
+    <button data-speed="1">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+    <button id="restart">重播</button>
+  </div>
+</section>
+<p id="hint"></p>
+<p>试演使用固定种子。可重复播放或切换倍速，不修改游戏存档，也不发放奖励。观看时间包含入场、施法慢镜和转身，暂停时停止计时。</p>
+</main>
+<script src="js/data.js?v=54"></script>
+<script src="js/trials.js?v=53"></script>
+<script src="js/trial-art.js?v=53"></script>
+<script src="js/engine.js?v=54"></script>
+<script src="js/pixel-art.js?v=56"></script>
+<script>
+let fight;
+window.GAME={
+  meta:{muted:true,musicVolume:0,sfxVolume:70},saveMeta(){},
+  getPvpBattle:()=>fight,getPveBattle:()=>fight,
+  hpLabel:score=>Math.ceil(score.ratio*1000)/10+'%'
+};
+</script>
+<script src="assets/audio/foley.js?v=55"></script>
+<script src="js/audio.js?v=55"></script>
+<script src="js/battle-view.js?v=56"></script>
+<script>
+const $=id=>document.getElementById(id), view=BATTLE_VIEW;
+const left=$('left'),right=$('right'),pause=$('pause');
+const scenes={
+  duel:['deepseek','chatgpt','可任选两位角色裸装切磋。默认对局里，留意 DS 的七段连击和 GPT 冰晶命中的时机。'],
+  swarm:['qwen','qwen','双方都带满阶召唤和护盾技能。观察灵蝶分列入场，以及破盾、反震时的飘字。'],
+  boss:['gemini','boss','第 12 轮对阵 Token 计费主机。左侧选手携带相同的普攻和护盾技能，换人可比较破盾表现。']
+};
+for(const el of [left,right]){
+  for(const h of DATA.HEROES)el.add(new Option(h.name,h.id));
+  el.onchange=play;
+}
+const host=new Option('计费主机','boss');
+right.add(host);
+let scene,speed=1,clock;
+function makeHero(side,id){
+  const swarm=scene==='swarm';
+  const cards=swarm?{m1:3,m2:3,m3:3,m4:3,m5:3,m6:3,m7:3,m8:3,s1:3,s6:3,s7:3,s8:3}:
+    scene==='boss'?{b1:3,b2:3,b3:2,b6:3,b7:2,b8:2,s1:3,s2:2,s4:2,s8:3}:{};
+  return ENGINE.makeHeroSpec(side,{heroId:id,cards,treasures:swarm?['t13','t29']:[]},
+    {player:side==='left',mainArch:swarm?'summon':null,secondArch:swarm?'shield':null});
+}
+function pick(key){
+  scene=key;
+  for(const el of document.querySelectorAll('[data-scene]'))el.setAttribute('aria-pressed',el.dataset.scene===key);
+  host.hidden=host.disabled=key!=='boss';
+  left.disabled=key==='swarm';right.disabled=key!=='duel';
+  [left.value,right.value,$('hint').textContent]=scenes[key];
+  play();
+}
+function setSpeed(n){
+  speed=n;
+  for(const el of document.querySelectorAll('[data-speed]'))el.setAttribute('aria-pressed',+el.dataset.speed===n);
+  view.setSpeed(n);
+}
+function play(){
+  clearInterval(clock);
+  for(const el of [left,right]){
+    const img=el.parentElement.querySelector('img');
+    img.hidden=el.value==='boss';
+    if(!img.hidden)img.src='assets/avatars/'+el.value+'.webp';
+  }
+  const boss=scene==='boss';
+  fight={seed:728,round:boss?12:8,mode:boss?'pve':'pvp',trial:boss,
+    left:[makeHero('left',left.value)],right:boss?TRIALS.lineup(ENGINE,12):[makeHero('right',right.value)]};
+  pause.disabled=false;pause.textContent='暂停';
+  function update(){
+    $('logic').textContent=ab.battle.time.toFixed(1);
+    $('watch').textContent=ab.elapsed.toFixed(1);
+  }
+  view.start({mode:fight.mode,onFinish(){
+    clearInterval(clock);update();pause.disabled=true;pause.textContent='结束';
+  }});
+  const ab=view.active;
+  setSpeed(speed);update();clock=setInterval(update,100);
+}
+pause.onclick=()=>{
+  if(!view.active)return;
+  view.setPaused(!view.active.paused);
+  pause.textContent=view.active.paused?'继续':'暂停';
+};
+$('sound').onclick=()=>{SFX.toggle();$('sound').textContent=SFX.muted()?'开音效':'关音效'};
+$('restart').onclick=play;
+for(const el of document.querySelectorAll('[data-speed]'))el.onclick=()=>setSpeed(+el.dataset.speed);
+for(const el of document.querySelectorAll('[data-scene]'))el.onclick=()=>pick(el.dataset.scene);
+pick('duel');
+</script>
+</body>
+</html>

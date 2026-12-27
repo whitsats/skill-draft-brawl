@@ -1,0 +1,959 @@
+[
+  {
+    "games": 300,
+    "seedBase": 20261225,
+    "strategy": "keep",
+    "heroes": {
+      "gemini": {
+        "n": 300,
+        "champ": 13,
+        "top4": 47.3,
+        "playerTop4": 31.6,
+        "aiTop4": 49.6
+      },
+      "claude": {
+        "n": 300,
+        "champ": 12.3,
+        "top4": 47.7,
+        "playerTop4": 57.9,
+        "aiTop4": 46.2
+      },
+      "chatgpt": {
+        "n": 300,
+        "champ": 22,
+        "top4": 52,
+        "playerTop4": 52.6,
+        "aiTop4": 51.9
+      },
+      "deepseek": {
+        "n": 300,
+        "champ": 8.7,
+        "top4": 48.3,
+        "playerTop4": 36.8,
+        "aiTop4": 50
+      },
+      "qwen": {
+        "n": 300,
+        "champ": 9.7,
+        "top4": 51,
+        "playerTop4": 35.1,
+        "aiTop4": 53.2
+      },
+      "grok": {
+        "n": 300,
+        "champ": 9.7,
+        "top4": 48.3,
+        "playerTop4": 24.3,
+        "aiTop4": 51.7
+      },
+      "minimax": {
+        "n": 300,
+        "champ": 14,
+        "top4": 53,
+        "playerTop4": 32.4,
+        "aiTop4": 55.9
+      },
+      "kimi": {
+        "n": 300,
+        "champ": 10.7,
+        "top4": 52.3,
+        "playerTop4": 37.8,
+        "aiTop4": 54.4
+      }
+    },
+    "heroTop4Spread": 5.7,
+    "heroChampSpread": 13.3,
+    "archTop4": {
+      "basic": {
+        "n": 427,
+        "top4": 47.3,
+        "champ": 9.1,
+        "playerN": 37,
+        "playerTop4": 32.4,
+        "aiN": 390,
+        "aiTop4": 48.7
+      },
+      "crit": {
+        "n": 104,
+        "top4": 40.4,
+        "champ": 10.6,
+        "playerN": 21,
+        "playerTop4": 19,
+        "aiN": 83,
+        "aiTop4": 45.8
+      },
+      "ult": {
+        "n": 215,
+        "top4": 41.9,
+        "champ": 9.8,
+        "playerN": 27,
+        "playerTop4": 25.9,
+        "aiN": 188,
+        "aiTop4": 44.1
+      },
+      "heal": {
+        "n": 163,
+        "top4": 51.5,
+        "champ": 12.3,
+        "playerN": 20,
+        "playerTop4": 20,
+        "aiN": 143,
+        "aiTop4": 55.9
+      },
+      "shield": {
+        "n": 198,
+        "top4": 58.6,
+        "champ": 15.2,
+        "playerN": 18,
+        "playerTop4": 50,
+        "aiN": 180,
+        "aiTop4": 59.4
+      },
+      "poison": {
+        "n": 46,
+        "top4": 52.2,
+        "champ": 8.7,
+        "playerN": 7,
+        "playerTop4": 42.9,
+        "aiN": 39,
+        "aiTop4": 53.8
+      },
+      "freeze": {
+        "n": 177,
+        "top4": 41.2,
+        "champ": 11.9,
+        "playerN": 21,
+        "playerTop4": 47.6,
+        "aiN": 156,
+        "aiTop4": 40.4
+      },
+      "burn": {
+        "n": 108,
+        "top4": 50,
+        "champ": 8.3,
+        "playerN": 15,
+        "playerTop4": 40,
+        "aiN": 93,
+        "aiTop4": 51.6
+      },
+      "counter": {
+        "n": 146,
+        "top4": 60.3,
+        "champ": 18.5,
+        "playerN": 14,
+        "playerTop4": 64.3,
+        "aiN": 132,
+        "aiTop4": 59.8
+      },
+      "summon": {
+        "n": 301,
+        "top4": 54.5,
+        "champ": 12,
+        "playerN": 30,
+        "playerTop4": 43.3,
+        "aiN": 271,
+        "aiTop4": 55.7
+      },
+      "dodge": {
+        "n": 64,
+        "top4": 50,
+        "champ": 14.1,
+        "playerN": 14,
+        "playerTop4": 21.4,
+        "aiN": 50,
+        "aiTop4": 58
+      },
+      "econ": {
+        "n": 36,
+        "top4": 69.4,
+        "champ": 22.2,
+        "playerN": 15,
+        "playerTop4": 86.7,
+        "aiN": 21,
+        "aiTop4": 57.1
+      },
+      "thunder": {
+        "n": 99,
+        "top4": 52.5,
+        "champ": 16.2,
+        "playerN": 12,
+        "playerTop4": 25,
+        "aiN": 87,
+        "aiTop4": 56.3
+      },
+      "food": {
+        "n": 98,
+        "top4": 54.1,
+        "champ": 12.2,
+        "playerN": 13,
+        "playerTop4": 61.5,
+        "aiN": 85,
+        "aiTop4": 52.9
+      },
+      "hunt": {
+        "n": 110,
+        "top4": 48.2,
+        "champ": 16.4,
+        "playerN": 18,
+        "playerTop4": 27.8,
+        "aiN": 92,
+        "aiTop4": 52.2
+      },
+      "time": {
+        "n": 108,
+        "top4": 44.4,
+        "champ": 17.6,
+        "playerN": 18,
+        "playerTop4": 38.9,
+        "aiN": 90,
+        "aiTop4": 45.6
+      }
+    },
+    "archTop4Spread": 29,
+    "archTop4SpreadN40": 19.9,
+    "groups": {
+      "chatgpt_freeze": {
+        "n": 121,
+        "champ": 11.6,
+        "top4": 35.5
+      },
+      "chatgpt_other": {
+        "n": 179,
+        "champ": 29.1,
+        "top4": 63.1
+      },
+      "other_freeze": {
+        "n": 56,
+        "champ": 12.5,
+        "top4": 53.6
+      },
+      "other_other": {
+        "n": 2044,
+        "champ": 11.1,
+        "top4": 49.6
+      }
+    },
+    "avgDuration": 11.47,
+    "suddenRate": 16.6,
+    "timeoutPvpRate": 0,
+    "pvpBattles": 14886,
+    "thornsDmgShare": 12.3,
+    "exitMaxedAnyRate": 61,
+    "exitPlayerMaxedRate": 32,
+    "endMaxedAnyRate": 77.7,
+    "endPlayerMaxedRate": 32,
+    "avgFirstMaxedRound": 10.94,
+    "earlyPlayerExits": 233,
+    "playerOverflow": {
+      "archs": 102,
+      "avgOv": 2.89,
+      "full5Rate": 22.5,
+      "avgUpgrades": 1.89
+    },
+    "aiOverflow": {
+      "archs": 308,
+      "avgOv": 2.93,
+      "full5Rate": 16.9,
+      "avgUpgrades": 1.93
+    },
+    "pve": {
+      "3": {
+        "win": 100,
+        "n": 300
+      },
+      "6": {
+        "win": 93,
+        "n": 300
+      },
+      "9": {
+        "win": 87.4,
+        "n": 286
+      },
+      "12": {
+        "win": 80.2,
+        "n": 162
+      }
+    },
+    "trialTiers": {
+      "3": [
+        0,
+        0,
+        0,
+        0,
+        300
+      ],
+      "6": [
+        0,
+        7,
+        8,
+        6,
+        279
+      ],
+      "9": [
+        1,
+        13,
+        17,
+        5,
+        250
+      ],
+      "12": [
+        6,
+        12,
+        9,
+        5,
+        130
+      ]
+    },
+    "comboSides": 15263,
+    "triggeredSides": 12610,
+    "playerWishes": 254,
+    "reachedR10": 254,
+    "avgPlayerRank": 5.09,
+    "avgPlayerGoldEnd": 17.6,
+    "avgPlayerExitRound": 12.26,
+    "avgTournamentEndRound": 15.8,
+    "needs": [
+      3,
+      4,
+      8
+    ]
+  },
+  {
+    "games": 300,
+    "seedBase": 20261225,
+    "strategy": "focus",
+    "heroes": {
+      "gemini": {
+        "n": 300,
+        "champ": 9.7,
+        "top4": 45,
+        "playerTop4": 21.1,
+        "aiTop4": 48.5
+      },
+      "claude": {
+        "n": 300,
+        "champ": 13,
+        "top4": 43.7,
+        "playerTop4": 42.1,
+        "aiTop4": 43.9
+      },
+      "chatgpt": {
+        "n": 300,
+        "champ": 23.7,
+        "top4": 54.3,
+        "playerTop4": 18.4,
+        "aiTop4": 59.5
+      },
+      "deepseek": {
+        "n": 300,
+        "champ": 9.3,
+        "top4": 56.3,
+        "playerTop4": 21.1,
+        "aiTop4": 61.5
+      },
+      "qwen": {
+        "n": 300,
+        "champ": 6.3,
+        "top4": 51,
+        "playerTop4": 40.5,
+        "aiTop4": 52.5
+      },
+      "grok": {
+        "n": 300,
+        "champ": 13,
+        "top4": 49.3,
+        "playerTop4": 21.6,
+        "aiTop4": 53.2
+      },
+      "minimax": {
+        "n": 300,
+        "champ": 13.3,
+        "top4": 48.3,
+        "playerTop4": 21.6,
+        "aiTop4": 52.1
+      },
+      "kimi": {
+        "n": 300,
+        "champ": 11.7,
+        "top4": 52,
+        "playerTop4": 24.3,
+        "aiTop4": 55.9
+      }
+    },
+    "heroTop4Spread": 12.6,
+    "heroChampSpread": 17.4,
+    "archTop4": {
+      "basic": {
+        "n": 433,
+        "top4": 49,
+        "champ": 11.5,
+        "playerN": 43,
+        "playerTop4": 11.6,
+        "aiN": 390,
+        "aiTop4": 53.1
+      },
+      "crit": {
+        "n": 105,
+        "top4": 42.9,
+        "champ": 10.5,
+        "playerN": 22,
+        "playerTop4": 18.2,
+        "aiN": 83,
+        "aiTop4": 49.4
+      },
+      "ult": {
+        "n": 210,
+        "top4": 43.3,
+        "champ": 6.2,
+        "playerN": 22,
+        "playerTop4": 27.3,
+        "aiN": 188,
+        "aiTop4": 45.2
+      },
+      "heal": {
+        "n": 162,
+        "top4": 54.3,
+        "champ": 14.8,
+        "playerN": 19,
+        "playerTop4": 31.6,
+        "aiN": 143,
+        "aiTop4": 57.3
+      },
+      "shield": {
+        "n": 197,
+        "top4": 55.3,
+        "champ": 19.8,
+        "playerN": 17,
+        "playerTop4": 52.9,
+        "aiN": 180,
+        "aiTop4": 55.6
+      },
+      "poison": {
+        "n": 46,
+        "top4": 39.1,
+        "champ": 6.5,
+        "playerN": 7,
+        "playerTop4": 14.3,
+        "aiN": 39,
+        "aiTop4": 43.6
+      },
+      "freeze": {
+        "n": 176,
+        "top4": 43.2,
+        "champ": 14.8,
+        "playerN": 20,
+        "playerTop4": 10,
+        "aiN": 156,
+        "aiTop4": 47.4
+      },
+      "burn": {
+        "n": 113,
+        "top4": 57.5,
+        "champ": 6.2,
+        "playerN": 20,
+        "playerTop4": 30,
+        "aiN": 93,
+        "aiTop4": 63.4
+      },
+      "counter": {
+        "n": 148,
+        "top4": 58.8,
+        "champ": 23,
+        "playerN": 16,
+        "playerTop4": 50,
+        "aiN": 132,
+        "aiTop4": 59.8
+      },
+      "summon": {
+        "n": 296,
+        "top4": 52.7,
+        "champ": 8.1,
+        "playerN": 25,
+        "playerTop4": 28,
+        "aiN": 271,
+        "aiTop4": 55
+      },
+      "dodge": {
+        "n": 67,
+        "top4": 49.3,
+        "champ": 11.9,
+        "playerN": 17,
+        "playerTop4": 23.5,
+        "aiN": 50,
+        "aiTop4": 58
+      },
+      "econ": {
+        "n": 29,
+        "top4": 58.6,
+        "champ": 24.1,
+        "playerN": 8,
+        "playerTop4": 50,
+        "aiN": 21,
+        "aiTop4": 61.9
+      },
+      "thunder": {
+        "n": 100,
+        "top4": 49,
+        "champ": 15,
+        "playerN": 13,
+        "playerTop4": 23.1,
+        "aiN": 87,
+        "aiTop4": 52.9
+      },
+      "food": {
+        "n": 100,
+        "top4": 52,
+        "champ": 8,
+        "playerN": 15,
+        "playerTop4": 53.3,
+        "aiN": 85,
+        "aiTop4": 51.8
+      },
+      "hunt": {
+        "n": 114,
+        "top4": 48.2,
+        "champ": 12.3,
+        "playerN": 22,
+        "playerTop4": 18.2,
+        "aiN": 92,
+        "aiTop4": 55.4
+      },
+      "time": {
+        "n": 104,
+        "top4": 45.2,
+        "champ": 16.3,
+        "playerN": 14,
+        "playerTop4": 14.3,
+        "aiN": 90,
+        "aiTop4": 50
+      }
+    },
+    "archTop4Spread": 19.7,
+    "archTop4SpreadN40": 19.7,
+    "groups": {
+      "chatgpt_freeze": {
+        "n": 124,
+        "champ": 12.9,
+        "top4": 41.1
+      },
+      "chatgpt_other": {
+        "n": 176,
+        "champ": 31.3,
+        "top4": 63.6
+      },
+      "other_freeze": {
+        "n": 52,
+        "champ": 19.2,
+        "top4": 48.1
+      },
+      "other_other": {
+        "n": 2048,
+        "champ": 10.7,
+        "top4": 49.4
+      }
+    },
+    "avgDuration": 11.49,
+    "suddenRate": 16.7,
+    "timeoutPvpRate": 0.1,
+    "pvpBattles": 14928,
+    "thornsDmgShare": 12.5,
+    "exitMaxedAnyRate": 48.3,
+    "exitPlayerMaxedRate": 30,
+    "endMaxedAnyRate": 77.7,
+    "endPlayerMaxedRate": 30,
+    "avgFirstMaxedRound": 10.98,
+    "earlyPlayerExits": 263,
+    "playerOverflow": {
+      "archs": 95,
+      "avgOv": 2.59,
+      "full5Rate": 21.1,
+      "avgUpgrades": 1.59
+    },
+    "aiOverflow": {
+      "archs": 317,
+      "avgOv": 2.97,
+      "full5Rate": 18,
+      "avgUpgrades": 1.97
+    },
+    "pve": {
+      "3": {
+        "win": 100,
+        "n": 300
+      },
+      "6": {
+        "win": 86.7,
+        "n": 300
+      },
+      "9": {
+        "win": 72.7,
+        "n": 275
+      },
+      "12": {
+        "win": 56.6,
+        "n": 122
+      }
+    },
+    "trialTiers": {
+      "3": [
+        0,
+        0,
+        0,
+        0,
+        300
+      ],
+      "6": [
+        0,
+        10,
+        21,
+        9,
+        260
+      ],
+      "9": [
+        4,
+        25,
+        35,
+        11,
+        200
+      ],
+      "12": [
+        8,
+        20,
+        17,
+        8,
+        69
+      ]
+    },
+    "comboSides": 15318,
+    "triggeredSides": 12692,
+    "playerWishes": 219,
+    "reachedR10": 219,
+    "avgPlayerRank": 5.81,
+    "avgPlayerGoldEnd": 15.3,
+    "avgPlayerExitRound": 11.41,
+    "avgTournamentEndRound": 15.86,
+    "needs": [
+      3,
+      4,
+      8
+    ]
+  },
+  {
+    "games": 120,
+    "seedBase": 982451653,
+    "strategy": "balanced",
+    "heroes": {
+      "gemini": {
+        "n": 120,
+        "champ": 10,
+        "top4": 44.2,
+        "playerTop4": 20,
+        "aiTop4": 47.6
+      },
+      "claude": {
+        "n": 120,
+        "champ": 13.3,
+        "top4": 50.8,
+        "playerTop4": 40,
+        "aiTop4": 52.4
+      },
+      "chatgpt": {
+        "n": 120,
+        "champ": 22.5,
+        "top4": 57.5,
+        "playerTop4": 46.7,
+        "aiTop4": 59
+      },
+      "deepseek": {
+        "n": 120,
+        "champ": 14.2,
+        "top4": 46.7,
+        "playerTop4": 13.3,
+        "aiTop4": 51.4
+      },
+      "qwen": {
+        "n": 120,
+        "champ": 9.2,
+        "top4": 50,
+        "playerTop4": 33.3,
+        "aiTop4": 52.4
+      },
+      "grok": {
+        "n": 120,
+        "champ": 7.5,
+        "top4": 48.3,
+        "playerTop4": 6.7,
+        "aiTop4": 54.3
+      },
+      "minimax": {
+        "n": 120,
+        "champ": 10,
+        "top4": 52.5,
+        "playerTop4": 33.3,
+        "aiTop4": 55.2
+      },
+      "kimi": {
+        "n": 120,
+        "champ": 13.3,
+        "top4": 50,
+        "playerTop4": 33.3,
+        "aiTop4": 52.4
+      }
+    },
+    "heroTop4Spread": 13.3,
+    "heroChampSpread": 15,
+    "archTop4": {
+      "basic": {
+        "n": 144,
+        "top4": 43.1,
+        "champ": 9.7,
+        "playerN": 7,
+        "playerTop4": 0,
+        "aiN": 137,
+        "aiTop4": 45.3
+      },
+      "crit": {
+        "n": 59,
+        "top4": 49.2,
+        "champ": 11.9,
+        "playerN": 7,
+        "playerTop4": 14.3,
+        "aiN": 52,
+        "aiTop4": 53.8
+      },
+      "ult": {
+        "n": 97,
+        "top4": 45.4,
+        "champ": 8.2,
+        "playerN": 11,
+        "playerTop4": 54.5,
+        "aiN": 86,
+        "aiTop4": 44.2
+      },
+      "heal": {
+        "n": 76,
+        "top4": 52.6,
+        "champ": 13.2,
+        "playerN": 4,
+        "playerTop4": 25,
+        "aiN": 72,
+        "aiTop4": 54.2
+      },
+      "shield": {
+        "n": 78,
+        "top4": 60.3,
+        "champ": 16.7,
+        "playerN": 7,
+        "playerTop4": 28.6,
+        "aiN": 71,
+        "aiTop4": 63.4
+      },
+      "poison": {
+        "n": 16,
+        "top4": 43.8,
+        "champ": 12.5,
+        "playerN": 4,
+        "playerTop4": 0,
+        "aiN": 12,
+        "aiTop4": 58.3
+      },
+      "freeze": {
+        "n": 61,
+        "top4": 47.5,
+        "champ": 14.8,
+        "playerN": 12,
+        "playerTop4": 8.3,
+        "aiN": 49,
+        "aiTop4": 57.1
+      },
+      "burn": {
+        "n": 52,
+        "top4": 46.2,
+        "champ": 7.7,
+        "playerN": 7,
+        "playerTop4": 14.3,
+        "aiN": 45,
+        "aiTop4": 51.1
+      },
+      "counter": {
+        "n": 57,
+        "top4": 59.6,
+        "champ": 17.5,
+        "playerN": 9,
+        "playerTop4": 44.4,
+        "aiN": 48,
+        "aiTop4": 62.5
+      },
+      "summon": {
+        "n": 109,
+        "top4": 49.5,
+        "champ": 11,
+        "playerN": 13,
+        "playerTop4": 30.8,
+        "aiN": 96,
+        "aiTop4": 52.1
+      },
+      "dodge": {
+        "n": 26,
+        "top4": 65.4,
+        "champ": 23.1,
+        "playerN": 4,
+        "playerTop4": 25,
+        "aiN": 22,
+        "aiTop4": 72.7
+      },
+      "econ": {
+        "n": 19,
+        "top4": 26.3,
+        "champ": 21.1,
+        "playerN": 9,
+        "playerTop4": 0,
+        "aiN": 10,
+        "aiTop4": 50
+      },
+      "thunder": {
+        "n": 44,
+        "top4": 38.6,
+        "champ": 2.3,
+        "playerN": 4,
+        "playerTop4": 25,
+        "aiN": 40,
+        "aiTop4": 40
+      },
+      "food": {
+        "n": 38,
+        "top4": 60.5,
+        "champ": 10.5,
+        "playerN": 7,
+        "playerTop4": 57.1,
+        "aiN": 31,
+        "aiTop4": 61.3
+      },
+      "hunt": {
+        "n": 39,
+        "top4": 53.8,
+        "champ": 17.9,
+        "playerN": 6,
+        "playerTop4": 50,
+        "aiN": 33,
+        "aiTop4": 54.5
+      },
+      "time": {
+        "n": 45,
+        "top4": 60,
+        "champ": 20,
+        "playerN": 9,
+        "playerTop4": 55.6,
+        "aiN": 36,
+        "aiTop4": 61.1
+      }
+    },
+    "archTop4Spread": 39.1,
+    "archTop4SpreadN40": 21.7,
+    "groups": {
+      "chatgpt_freeze": {
+        "n": 41,
+        "champ": 17.1,
+        "top4": 51.2
+      },
+      "chatgpt_other": {
+        "n": 79,
+        "champ": 25.3,
+        "top4": 60.8
+      },
+      "other_freeze": {
+        "n": 20,
+        "champ": 10,
+        "top4": 40
+      },
+      "other_other": {
+        "n": 820,
+        "champ": 11.1,
+        "top4": 49.1
+      }
+    },
+    "avgDuration": 12.06,
+    "suddenRate": 19.1,
+    "timeoutPvpRate": 0.1,
+    "pvpBattles": 5959,
+    "thornsDmgShare": 12,
+    "exitMaxedAnyRate": 59.2,
+    "exitPlayerMaxedRate": 35,
+    "endMaxedAnyRate": 80,
+    "endPlayerMaxedRate": 35,
+    "avgFirstMaxedRound": 11.05,
+    "earlyPlayerExits": 105,
+    "playerOverflow": {
+      "archs": 43,
+      "avgOv": 2.81,
+      "full5Rate": 30.2,
+      "avgUpgrades": 1.81
+    },
+    "aiOverflow": {
+      "archs": 125,
+      "avgOv": 2.91,
+      "full5Rate": 17.6,
+      "avgUpgrades": 1.91
+    },
+    "pve": {
+      "3": {
+        "win": 100,
+        "n": 120
+      },
+      "6": {
+        "win": 86.7,
+        "n": 120
+      },
+      "9": {
+        "win": 81.8,
+        "n": 110
+      },
+      "12": {
+        "win": 60.3,
+        "n": 58
+      }
+    },
+    "trialTiers": {
+      "3": [
+        0,
+        0,
+        0,
+        0,
+        120
+      ],
+      "6": [
+        0,
+        4,
+        9,
+        3,
+        104
+      ],
+      "9": [
+        0,
+        8,
+        11,
+        1,
+        90
+      ],
+      "12": [
+        10,
+        3,
+        5,
+        5,
+        35
+      ]
+    },
+    "comboSides": 6105,
+    "triggeredSides": 5151,
+    "playerWishes": 97,
+    "reachedR10": 97,
+    "avgPlayerRank": 5.53,
+    "avgPlayerGoldEnd": 16.8,
+    "avgPlayerExitRound": 11.69,
+    "avgTournamentEndRound": 15.78,
+    "needs": [
+      3,
+      4,
+      8
+    ]
+  }
+]

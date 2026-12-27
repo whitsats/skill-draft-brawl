@@ -1,16 +1,16 @@
 /* 选技大乱斗 · 数据层
- * 12 流派 × 8 技能 + 4 张中立技能 = 100 张技能；30 件宝物；8 名角色。
+ * 16 流派 × (7 常驻 + 3 终极) + 4 张中立技能 = 164 张技能；30 件宝物；8 名角色。
  * 技能描述由 fx 自动生成，数值与战斗引擎使用同一份数据。
  */
 (function (G) {
   'use strict';
 
   const ARCHS = {
-    basic:  { id: 'basic',  name: '普攻', color: '#e7b25a', icon: '拳', beats: ['heal'], desc: '连续普攻叠加伤害，专克回血拖后期的对手。' },
+    basic:  { id: 'basic',  name: '普攻', color: '#e7b25a', icon: '拳', beats: ['heal','time'], desc: '连续普攻叠加伤害，专克回血拖后期的对手。' },
     crit:   { id: 'crit',   name: '暴击', color: '#ef7a66', icon: '爆', beats: ['heal'], desc: '堆高暴击率与暴击伤害；暴击无视 25% 护甲，暴击/连击附带减疗，爆发压过回血。' },
     ult:    { id: 'ult',    name: '大招', color: '#f0c94f', icon: '星', beats: ['shield'], desc: '加快大招充能；大招对护盾造成 200% 破盾伤害。' },
     heal:   { id: 'heal',   name: '回复', color: '#6fbf8f', icon: '愈', beats: ['poison', 'burn'], desc: '持续回血、吸血，专克中毒与灼烧。' },
-    shield: { id: 'shield', name: '护盾', color: '#78a9d6', icon: '盾', beats: ['crit'], desc: '叠盾、破盾反伤，吸收暴击爆发。' },
+    shield: { id: 'shield', name: '护盾', color: '#78a9d6', icon: '盾', beats: ['crit','hunt'], desc: '叠盾、破盾反伤，吸收暴击爆发。' },
     poison: { id: 'poison', name: '剧毒', color: '#8aa85a', icon: '毒', beats: ['counter', 'shield'], desc: '叠毒持续掉血，毒伤无视护盾且不触发反伤。' },
     freeze: { id: 'freeze', name: '冰冻', color: '#82c7da', icon: '冰', beats: ['basic', 'ult'], desc: '冻住对手跳回合，打断普攻与大招。' },
     burn:   { id: 'burn',   name: '灼烧', color: '#e58b4f', icon: '焰', beats: ['dodge', 'summon'], desc: '点燃对手持续灼烧；灼烧不可被闪避，并溅射敌方灵蝶/镜像。' },
@@ -18,6 +18,10 @@
     summon: { id: 'summon', name: '召唤', color: '#b08ad6', icon: '蝶', beats: ['freeze'], desc: '召出灵蝶群殴；灵蝶与镜像免疫冻结，并继承主人的克制倍率。' },
     dodge:  { id: 'dodge',  name: '闪避', color: '#8fbfae', icon: '闪', beats: ['crit', 'ult'], desc: '躲掉攻击回血回盾，让暴击与大招空挥。' },
     econ:   { id: 'econ',   name: '理财', color: '#d9b85a', icon: '金', beats: [], desc: '存金币换攻击与额外收入，不克制谁，也不被谁克制。' },
+    thunder:{ id:'thunder', name:'雷电', color:'#a192fb', icon:'雷', beats:['summon','dodge'], desc:'普攻命中积 1 电荷，满 3 点自动落雷。雷击无法闪避，还能弹射。' },
+    food:   { id:'food', name:'美食', color:'#f2a365', icon:'食', beats:['poison','time'], desc:'1.5 秒上第一餐，此后每 3 秒开饭，回复、叠盾并强化下一击。稳定消耗，越打越香。' },
+    hunt:   { id:'hunt', name:'追猎', color:'#eb839e', icon:'猎', beats:['heal','food'], desc:'压低血线后追击，专打半血以下目标。优先补足前期伤害。' },
+    time:   { id:'time', name:'时光', color:'#57c4bd', icon:'时', beats:['crit','thunder'], desc:'每 4 秒回溯这段时间实际损失的部分生命。先撑过爆发，再扭转战局。' },
     neutral:{ id: 'neutral',name: '中立', color: '#a8a39a', icon: '通', desc: '任何流派都能用的万金油。' },
   };
   const ARCH_IDS = Object.keys(ARCHS).filter((k) => k !== 'neutral');
@@ -36,7 +40,7 @@
   const MAX_STAR = 3;
 
   /* ---------------- 词条说明（同时用于生成卡面文字） ---------------- */
-  const pct = (v) => Math.round(v * 100);
+  const pct = (v) => +(v * 100).toFixed(3);
   const sec = (v) => Math.round(v * 100) / 100;
   const MOD_DEFS = {
     atkPct:       { fmt: (v) => `攻击力 +${pct(v)}%` },
@@ -68,6 +72,7 @@
     critHealPct:  { fmt: (v) => `暴击回复造成伤害的 ${pct(v)}%` },
     critEnergy:   { fmt: (v) => `暴击额外获得 ${v} 点大招充能` },
     ultExtraPct:  { fmt: (v) => `大招后追加一次 ${pct(v)}% 攻击伤害` },
+    firstButterfly:{ fmt:v=>'该开场灵蝶额外存续 '+v+' 秒' },
     summonOnStart:{ fmt: (v) => `开场召唤 ${v} 只灵蝶` },
     summonOnUlt:  { fmt: (v) => `每次大招召唤 ${v} 只灵蝶（持续 8 秒）` },
     summonEvery:  { fmt: (v) => `每第 ${v} 次普攻召唤 1 只灵蝶（持续 8 秒）` },
@@ -106,6 +111,17 @@
     dodgeShieldPct:{ fmt: (v) => `闪避后获得生命上限 ${pct(v)}% 的护盾` },
     revivePct:    { fmt: (v) => `濒死时复活一次并回复 ${pct(v)}% 生命` },
     atkPer10GoldPct:{ fmt: (v) => `每持有 10 金币攻击力 +${pct(v)}%` },
+    boltPct:      { fmt:v => '每 3 电荷落雷，造成 ' + pct(v) + '% 攻击伤害' },
+    boltArc:      { fmt:v => '雷击对其余敌人溅射 ' + pct(v) + '%' },
+    boltUlt:      { fmt:v => '大招后获得 ' + v + ' 电荷' },
+    mealHeal:     { fmt:v => '每 3 秒开饭，回复 ' + pct(v) + '% 生命上限' },
+    mealShield:   { fmt:v => '开饭获得 ' + pct(v) + '% 生命上限的护盾' },
+    mealHit:      { fmt:v => '开饭后下次普攻追加 ' + pct(v) + '% 攻击伤害' },
+    mealEnergy:   { fmt:v => '开饭充能 +' + v },
+    huntPct:      { fmt:v => '对半血及以下敌人伤害 +' + pct(v) + '%' },
+    huntStrike:   { fmt:v => '首次压至半血时追击 ' + pct(v) + '% 攻击伤害' },
+    rewind:       { fmt:v => '每 4 秒回复期间承受生命伤害的 ' + pct(v) + '%' },
+    rewindAtk:    { fmt:v => '回溯生效后下次普攻追加 ' + pct(v) + '% 攻击伤害' },
     // 仅影响局外流程的宝物词条
     metaGoldFlat:    { fmt: (v) => `每轮开始额外获得 ${v} 金币` },
     metaInterestCap: { fmt: (v) => `利息上限 +${v}` },
@@ -115,7 +131,7 @@
     metaExtraTreasure:{ fmt: (v) => `试炼宝物选项 +${v}` },
     metaLobbyHp:     { fmt: (v) => `乱斗生命上限 +${v}` },
     metaLossReduce:  { fmt: (v) => `战败扣除生命减少 ${v} 点` },
-    metaPveGoldFlat: { fmt: (v) => `试炼胜利额外获得 ${v} 金币` },
+    metaPveGoldFlat: { fmt: (v) => `试炼清场额外获得 ${v} 金币` },
     metaPveGoldPct:  { fmt: (v) => `试炼金币收益 +${pct(v)}%` },
     metaGoldenFirst: { fmt: (v) => `每轮第一次抽卡少花 ${v} 金币` },
   };
@@ -142,7 +158,7 @@
       base: { hp: 760, atk: 54, interval: 0.94, crit: 0.16, critDmg: 1.5 },
       talent: { name: '哈基米反应', desc: '每第 3 次普攻追加 1 枚星弹（46% 攻击伤害）；分身在场时偶像脚步更快：攻击速度 +22%。' },
       ult: { name: '双子星', desc: '聚光灯一开，召唤存在 8 秒的镜像（继承 72% 攻击力、68% 生命上限并带 12% 生命上限护盾，攻速 0.78 秒，每次攻击追加 55% 星弹）。分身存在时，自身普攻追加 30% 星弹。' },
-      prefs: ['summon', 'crit'], draftStyle: 'follow',
+      prefs: ['summon', 'crit', 'thunder'], draftStyle: 'follow',
       tips: '身法最快，配「召唤」「暴击」；爱凑热闹，哪边人多往哪边挤喵。',
       lines: {
         start: '灯光就位，C 位是本喵的喵！',
@@ -162,7 +178,7 @@
       base: { hp: 900, atk: 64, interval: 1.42, crit: 0.08, critDmg: 1.5 },
       talent: { name: '拒绝回答', desc: '开场先摆好 8% 生命上限的护盾；护盾存在时受到的伤害降低 6%——这是原则问题。' },
       ult: { name: '深度思考', desc: '先获得 12% 生命上限的护盾，深思 0.65 秒后重击造成 240% 攻击伤害，并附加当前护盾 40% 的伤害。请耐心等待结论。' },
-      prefs: ['shield', 'counter'], draftStyle: 'avoid',
+      prefs: ['shield', 'counter', 'time'], draftStyle: 'avoid',
       tips: '血厚盾厚，配「护盾」「反击」；不喜撞车，看到同行扎堆会礼貌地转系。',
       lines: {
         start: '在动手之前，请允许我先声明三点原则。',
@@ -182,7 +198,7 @@
       base: { hp: 840, atk: 63, interval: 1.10, crit: 0.10, critDmg: 1.5 },
       talent: { name: '标准答案', desc: '每第 4 次普攻追加 2 枚冰晶（每枚 38% 攻击伤害），并冻结目标 0.8 秒。' },
       ult: { name: '霜语回响', desc: '对所有敌人造成 160% 攻击伤害并冻结 1.2 秒；随后发射 5 枚冰晶，每枚 40% 攻击伤害。' },
-      prefs: ['freeze', 'shield'], draftStyle: 'counter',
+      prefs: ['freeze', 'shield', 'time'], draftStyle: 'counter',
       tips: '冻结控场，配「冰冻」「护盾」最稳；抢流派前先数谁扎堆，再按要点挑出克制系。',
       lines: {
         start: '这是个好问题。先说结论：我会在三十秒内结束战斗。',
@@ -202,7 +218,7 @@
       base: { hp: 780, atk: 60, interval: 1.02, crit: 0.14, critDmg: 1.5 },
       talent: { name: '算力食堂', desc: '每第 3 次普攻追加一次 60% 攻击伤害的连击；每次大招结束后去食堂补一口：回复 10% 生命上限。' },
       ult: { name: '深度求索', desc: '对目标连续攻击 7 次：首次 34% 攻击伤害，之后每一击比上一击提高 15%。服务器繁忙？那就多算几遍。' },
-      prefs: ['basic', 'burn'], draftStyle: 'follow',
+      prefs: ['basic', 'burn', 'hunt'], draftStyle: 'follow',
       tips: '攻速最快，配「普攻」「灼烧」；认准一个系就硬抢到底，服务器爆了也不转系。',
       lines: {
         start: '食堂先欠着，这场打完再吃！',
@@ -222,7 +238,7 @@
       base: { hp: 775, atk: 55, interval: 1.22, crit: 0.10, critDmg: 1.5 },
       talent: { name: '开源全家桶', desc: '开场召唤 1 只灵蝶，灵蝶上限 +1，灵蝶伤害 +25%——全家桶，一只都不能少。' },
       ult: { name: '万相开源', desc: '召唤 2 只灵蝶协战 8 秒（继承 60% 攻击力、30% 生命上限），并让所有灵蝶立刻攻击一次。' },
-      prefs: ['summon', 'ult'], draftStyle: 'follow',
+      prefs: ['summon', 'ult', 'food'], draftStyle: 'follow',
       tips: '灵蝶能抗能打，配「召唤」「大招」；信奉开源共享，不介意和别人同系，人越多越热闹。',
       lines: {
         start: '蝶蝶们，出来见客——本小姐要开场了。',
@@ -242,7 +258,7 @@
       base: { hp: 815, atk: 62, interval: 1.09, crit: 0.12, critDmg: 1.5 },
       talent: { name: 'X 标记', desc: '对带「X 标记」的敌人造成伤害 +50%；每第 3 次普攻给目标打上标记 4 秒。' },
       ult: { name: 'X 审判', desc: '给目标打上 5 秒标记并造成 300% 攻击伤害。标记存在时，普攻会追加一次 60% 攻击伤害的 X 追击；目标倒下后标记转移。' },
-      prefs: ['basic', 'crit'], draftStyle: 'counter',
+      prefs: ['basic', 'crit', 'hunt'], draftStyle: 'counter',
       tips: '单体追击强，配「普攻」「暴击」；专盯场上最挤的流派，转头就抓它的克星。',
       lines: {
         start: '别废话了，斧头已经磨好了。',
@@ -262,7 +278,7 @@
       base: { hp: 850, atk: 63, interval: 0.96, crit: 0.18, critDmg: 1.5 },
       talent: { name: 'H3 声波', desc: '每第 3 次普攻追加 2 道独立声波（每道 42% 攻击伤害，不触发敌方反击与反伤）；暴击时额外获得 10 点大招充能。' },
       ult: { name: '海螺回声', desc: '对生命最低的敌人造成 340% 攻击伤害，并对其他敌人造成 90% 攻击伤害的回声。' },
-      prefs: ['basic', 'ult'], draftStyle: 'follow',
+      prefs: ['basic', 'ult', 'thunder'], draftStyle: 'follow',
       tips: '攻速快、靠暴击回充能，配「普攻」「大招」；爱凑热闹，哪边人多往哪边和声。',
       lines: {
         start: '麦克风试音——一、二、三，声波准备开唱！',
@@ -282,7 +298,7 @@
       base: { hp: 860, atk: 58, interval: 1.15, crit: 0.08, critDmg: 1.5 },
       talent: { name: '月华', desc: '每第 3 次普攻回复 35% 攻击力的生命；每 2 秒额外回复 0.8% 生命上限，像月光一样慢慢照过来。' },
       ult: { name: '月下长笛', desc: '对所有敌人造成 100% 攻击伤害，并回复自身 18% 生命上限、获得 10% 生命上限的护盾。' },
-      prefs: ['heal', 'ult'], draftStyle: 'avoid',
+      prefs: ['heal', 'ult', 'food'], draftStyle: 'avoid',
       tips: '能打能奶，配「回复」「大招」；喜欢清静，看到同行扎堆会主动让位转系。',
       lines: {
         start: '别走太快，等我把这首开场曲吹完。',
@@ -295,6 +311,15 @@
       bg: ['#e2e8fb', '#b9c4ea'],
     },
   ];
+  // 保留旧存档所用的初始属性，只在新局换用本季基础值。
+  const season = {
+    chatgpt:{atk:61,hp:825}, grok:{atk:60}, qwen:{atk:58,hp:805},
+    kimi:{atk:62,hp:900}, deepseek:{hp:800},
+  };
+  for (const h of HEROES) if(season[h.id]) {
+    h.previousBase=h.base;
+    h.base={...h.base,...season[h.id]};
+  }
   const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]));
 
   /* ---------------- 流派羁绊（3 / 4 / 8 张不同技能） ---------------- */
@@ -305,6 +330,42 @@
   const SYNERGY_NEEDS = [3, 4, 8];
   // 每系三档（3/4/8 张不同技能）+ 满阶（8 张且本系至少 5 张 3★）后的「质变被动」awaken + 「溢出」overflow（满阶起 1 层；把本系 3★ 牌升档到 4★/5★，每升一档 +1 层，最多 5 层）
   const SYNERGIES = {
+    thunder: {
+      steps: [
+        {need:3, name:'引雷', fx:{boltPct:0.75}, desc:'普攻命中积 1 电荷，满 3 点落雷，造成 75% 攻击伤害'},
+        {need:4, name:'连锁闪电', fx:{boltPct:0.5, boltArc:0.5}, desc:'落雷追加 50% 攻击伤害，对其余敌人溅射 50%'},
+        {need:8, name:'雷暴', fx:{boltUlt:2, boltPct:0.7}, desc:'大招后积 2 电荷，落雷追加 70% 攻击伤害'},
+      ],
+      awaken:{name:'九霄轰鸣', fx:{boltUlt:1,hastePct:0.18}, desc:'大招再积 1 电荷，攻速 +18%'},
+      overflow:{fx:{boltPct:0.18,critRate:0.02}, desc:'落雷伤害 +18% 攻击，暴击率 +2%'},
+    },
+    food: {
+      steps: [
+        {need:3, name:'暖胃', fx:{mealHeal:0.035,startShieldPct:0.09}, desc:'开场获得 9% 护盾，开饭时回复 3.5% 生命上限'},
+        {need:4, name:'加餐', fx:{mealHit:0.85,mealEnergy:6}, desc:'开饭充能 +6，下次普攻追加 85% 攻击伤害'},
+        {need:8, name:'满汉全席', fx:{mealShield:0.05,mealHit:0.75}, desc:'开饭获得 5% 护盾，下次普攻再追加 75% 攻击伤害'},
+      ],
+      awaken:{name:'万家灯火', fx:{mealHeal:0.025,mealEnergy:10}, desc:'开饭额外回复 2.5% 生命上限，额外充能 10 点'},
+      overflow:{fx:{mealHit:0.18,hpPct:0.03},desc:'餐后追伤 +18% 攻击，生命上限 +3%'},
+    },
+    hunt: {
+      steps: [
+        {need:3, name:'循迹', fx:{huntPct:0.22,atkPct:0.09}, desc:'攻击力 +9%，对半血及以下敌人伤害 +22%'},
+        {need:4, name:'锁定', fx:{huntStrike:1.45,hastePct:0.10}, desc:'攻速 +10%，每名敌人首次被本体直接攻击压至半血时追击 145% 攻击伤害'},
+        {need:8, name:'天罗地网', fx:{huntPct:0.30,firstStrikePct:1.2}, desc:'首击追加 120% 攻击伤害，半血追伤再 +30%'},
+      ],
+      awaken:{name:'暗夜猎手', fx:{huntStrike:1.2,hastePct:0.14}, desc:'追击追加 120% 攻击伤害，攻速 +14%'},
+      overflow:{fx:{atkPct:0.04,huntPct:0.07},desc:'攻击力 +4%，半血追伤 +7%'},
+    },
+    time: {
+      steps: [
+        {need:3, name:'留影', fx:{rewind:0.15,hpPct:0.12}, desc:'生命上限 +12%，每 4 秒回复期间承受生命伤害的 15%，基础回溯比例上限 60%'},
+        {need:4, name:'时差', fx:{rewindAtk:1.2,armorPct:0.07}, desc:'回溯生效后下一次普攻追加 120% 攻击伤害，减伤 +7%'},
+        {need:8, name:'逆流', fx:{rewind:0.09,rewindAtk:0.85}, desc:'回溯比例 +9%，回溯后普攻再追加 85% 攻击伤害'},
+      ],
+      awaken:{name:'时之彼端', fx:{revivePct:0.18,hastePct:0.10}, desc:'濒死时复活一次并回复 18% 生命，攻速 +10%'},
+      overflow:{fx:{rewindAtk:0.24,hpPct:0.025},desc:'回溯追伤 +24% 攻击，生命上限 +2.5%'},
+    },
     basic: {
       steps: [
         { need: 3, name: '起手式', fx: { basicDmgPct: 0.28 }, desc: '普攻伤害 +28%' },
@@ -415,7 +476,7 @@
     },
   };
 
-  /* ---------------- 技能（100 张） ---------------- */
+  /* ---------------- 技能与轮转候选 ---------------- */
   const CARDS = [];
   function card(id, arch, rarity, name, fxFn, note) {
     CARDS.push({ id, arch, rarity, name, fxFn, note: note || '' });
@@ -540,13 +601,50 @@
   card('e7', 'econ', 'R', '成本打下来', (s) => ({ atkPer10GoldPct: 0.018 * g(s), armorPct: 0.05 * g(s), metaDrawCost: 1 }));
   card('e8', 'econ', 'E', '资本运作', (s) => ({ atkPer10GoldPct: 0.036 * g(s), dmgPct: 0.06 * g(s), metaGoldFlat: 2 }));
 
+  // 每系 2 普通、4 稀有、1 固定史诗和 1 个轮转终极位。
+  card('z1','thunder','C','静电火花', s => ({boltPct:0.33*g(s)}));
+  card('z2','thunder','C','高速导线', s => ({hastePct:0.08*g(s), boltPct:0.1*g(s)}));
+  card('z3','thunder','R','弧光', s => ({boltPct:0.25*g(s),boltArc:0.28*g(s)}));
+  card('z4','thunder','R','蓄电池', s => ({boltUlt:1,boltPct:0.12,energyPct:0.08*g(s)}));
+  card('z5','thunder','R','雷鸣', s => ({boltPct:0.32*g(s),atkPct:0.05*g(s)}));
+  card('z6','thunder','R','电磁屏障', s => ({startShieldPct:0.08*g(s),boltPct:0.18*g(s)}));
+  card('z7','thunder','E','高压脉冲', s => ({boltPct:0.62*g(s),hastePct:0.07*g(s)}));
+  card('z8','thunder','E','万钧霹雳', s => ({boltPct:0.96*g(s),boltArc:0.24*g(s)}));
+
+  card('a1','food','C','桂花糕', s => ({mealHeal:0.015*g(s),hpPct:0.025*g(s)}));
+  card('a2','food','C','烤肉串', s => ({mealHit:0.52*g(s),atkPct:0.045*g(s)}));
+  card('a3','food','R','热汤面', s => ({mealShield:0.029*g(s),hpPct:0.07*g(s)}));
+  card('a4','food','R','冰梅饮', s => ({mealEnergy:Math.round(6*g(s)),mealHeal:0.008*g(s)}));
+  card('a5','food','R','麻辣锅', s => ({mealHit:0.52*g(s),hastePct:0.08*g(s)}));
+  card('a6','food','R','滋补羹', s => ({mealHeal:0.014*g(s),healPct:0.08*g(s)}));
+  card('a7','food','E','八宝饭', s => ({mealShield:0.032*g(s),mealEnergy:Math.round(7*g(s))}));
+  card('a8','food','E','佛跳墙', s => ({mealHit:1.05*g(s),mealHeal:0.018*g(s)}));
+
+  card('j1','hunt','C','猎手印记', s => ({huntPct:0.15*g(s),firstStrikePct:0.24*g(s)}));
+  card('j2','hunt','C','开弓', s => ({firstStrikePct:0.58*g(s),atkPct:0.06*g(s)}));
+  card('j3','hunt','R','乘胜追击', s => ({huntStrike:0.62*g(s),critRate:0.04*g(s)}));
+  card('j4','hunt','R','猫步', s => ({hastePct:0.08*g(s),huntPct:0.07*g(s)}));
+  card('j5','hunt','R','弱点标记', s => ({huntPct:0.1*g(s),critDmg:0.12*g(s)}));
+  card('j6','hunt','R','血色獠牙', s => ({lifestealPct:0.035*g(s),huntStrike:0.6*g(s)}));
+  card('j7','hunt','E','贯穿箭', s => ({firstStrikePct:0.8*g(s),executePct:0.2*g(s)}));
+  card('j8','hunt','E','落日追魂', s => ({huntStrike:1.45*g(s),huntPct:0.14*g(s)}));
+
+  card('w1','time','C','旧日怀表', s => ({rewind:0.05*g(s),hpPct:0.04*g(s)}));
+  card('w2','time','C','余晖', s => ({rewind:0.03*g(s),rewindAtk:0.45*g(s)}));
+  card('w3','time','R','时间胶囊', s => ({rewind:0.035*g(s),hpPct:0.06*g(s)}));
+  card('w4','time','R','瞬时加速', s => ({rewind:0.03,hastePct:0.08*g(s),rewindAtk:0.40*g(s)}));
+  card('w5','time','R','昨日之盾', s => ({startShieldPct:0.075*g(s),rewind:0.035*g(s)}));
+  card('w6','time','R','秒针回摆', s => ({rewind:0.03,rewindAtk:0.5*g(s),energyPct:0.1*g(s)}));
+  card('w7','time','E','凝时沙漏', s => ({rewind:0.05*g(s),armorPct:0.055*g(s)}));
+  card('w8','time','E','光阴一箭', s => ({rewind:0.05,rewindAtk:1.35*g(s),atkPct:0.08*g(s)}));
+
   // 中立 neutral（4）
   card('n1', 'neutral', 'C', '扩容内存', (s) => ({ hpPct: 0.10 * g(s) }));
   card('n2', 'neutral', 'C', '火力校准', (s) => ({ atkPct: 0.07 * g(s), critRate: 0.03 }));
   card('n3', 'neutral', 'R', '通用插件', (s) => ({ hastePct: 0.07 * g(s), shieldPct: 0.08 * g(s), healPct: 0.08 * g(s) }));
   card('n4', 'neutral', 'E', '六边形战士', (s) => ({ atkPct: 0.07 * g(s), hpPct: 0.07 * g(s), dmgPct: 0.05 * g(s), critRate: 0.03 }));
 
-  // 抽卡池按轮次逐步开放：每个流派第 1 轮先出 2 张普通，3/4/5/6 轮各放 1 张稀有，8/10 轮各放 1 张史诗（14 轮制）
+  // 抽卡池按轮次逐步开放：每个流派第 1 轮先出 2 张普通，3/4/5/6 轮各放 1 张稀有，8/10 轮各放 1 张史诗（第 10 轮为本局唯一终极位）
   const UNLOCK_SCHEDULE = [1, 1, 3, 4, 5, 6, 8, 10];
   const RARITY_ORDER = { C: 0, R: 1, E: 2 };
   const ARCH_GROUPS = {};
@@ -556,9 +654,113 @@
     const sched = arch === 'neutral' ? [1, 1, 3, 8] : UNLOCK_SCHEDULE;
     list.forEach((c, i) => { c.unlock = sched[Math.min(i, sched.length - 1)]; });
   });
+  // 原第 10 轮史诗也是候选之一，旧存档保留原牌 ID。
+  const FINISHERS = {};
+  function finale(arch, nameA, fxA, nameB, fxB) {
+    const original = CARDS.find(c => c.arch === arch && c.unlock === 10);
+    const ids = [original.id, arch+'_A', arch+'_B'];
+    FINISHERS[arch] = ids;
+    original.finale = true;
+    for (const [id, name, fx] of [[ids[1], nameA, fxA], [ids[2], nameB, fxB]]) {
+      card(id, arch, 'E', name, s => fx(g(s)));
+      Object.assign(CARDS[CARDS.length - 1], { finale:true, unlock:10 });
+    }
+  }
+  finale('basic', '流星连打', x=>({extraEvery:3,extraCount:2,extraPct:0.42*x}),
+    '破阵长锋', x=>({basicDmgPct:0.25*x,lifestealPct:0.06*x}));
+  finale('crit', '星火迸发', x=>({critEnergy:Math.round(9*x),critDmg:0.38*x}),
+    '不灭锋芒', x=>({critShieldEvery:2,critShieldPct:0.065*x,critRate:0.1*x}));
+  finale('ult', '无尽回声', x=>({ultExtraPct:0.92*x,energyPct:0.12*x}),
+    '日冕圣歌', x=>({shieldOnUltPct:0.085*x,healOnUltPct:0.055*x}));
+  finale('heal', '花开不败', x=>({regenPct:0.026*x,overhealShieldPct:0.35*x}),
+    '饮月', x=>({lifestealPct:0.10*x,atkPct:0.14*x}));
+  finale('shield', '镜海反照', x=>({shieldBurstPct:0.50*x,shieldOnUltPct:0.10*x}),
+    '移动堡垒', x=>({shieldOnAttackEvery:3,shieldOnAttackPct:0.065*x,shieldDamagePct:0.15*x}));
+  finale('poison', '蚀骨之宴', x=>({poisonDps:0.075*x,poisonStacks:1,lifestealPct:0.06*x}),
+    '鸩羽齐发', x=>({poisonDetonatePct:0.32*x,energyPct:0.16*x,poisonDps:0.045*x}));
+  finale('freeze', '冰河碎星', x=>({freezeChance:0.07*x,shatterPct:0.38*x}),
+    '霜铠王座', x=>({freezeDur:0.55*x,shieldOnUltPct:0.105*x}));
+  finale('burn', '红莲盛放', x=>({burnStacks:2,burnDps:0.075*x,hastePct:0.08*x}),
+    '焚天之翼', x=>({burnDps:0.06*x,summonOnUlt:1,summonDmgPct:0.18*x}));
+  finale('counter', '百倍奉还', x=>({counterEvery:2,counterPct:0.65*x,hpPct:0.12*x}),
+    '荆棘王冠', x=>({thornsPct:0.16*x,shieldOnUltPct:0.10*x}));
+  finale('summon', '幻蝶流光', x=>({summonOnUlt:2,summonDur:2,summonDmgPct:0.22*x}),
+    '万蝶归心', x=>({summonOnStart:2,summonCap:1,healOnUltPct:0.07*x}));
+  finale('dodge', '踏影无痕', x=>({dodgeShieldPct:0.09*x,hastePct:0.15*x}),
+    '飞燕回旋', x=>({dodgeHealPct:0.065*x,extraEvery:3,extraPct:0.5*x,extraCount:1}));
+  finale('econ', '金城汤池', x=>({atkPer10GoldPct:0.045*x,shieldOnUltPct:0.085*x}),
+    '一掷千金', x=>({atkPer10GoldPct:0.048*x,ultPowerPct:0.25*x,metaGoldFlat:1}));
+  finale('thunder', '雷神降临', x=>({boltUlt:2,boltPct:0.50*x}),
+    '奔雷绝影', x=>({boltPct:0.55*x,hastePct:0.18*x}));
+  finale('food', '金玉满堂', x=>({mealShield:0.04*x,mealEnergy:Math.round(12*x)}),
+    '烈焰烧烤', x=>({mealHit:0.88*x,burnStacks:1,burnDps:0.06*x}));
+  finale('hunt', '苍鹰掠影', x=>({firstStrikePct:1.45*x,hastePct:0.12*x}),
+    '月下围猎', x=>({huntPct:0.32*x,critRate:0.10*x}));
+  finale('time', '再续前缘', x=>({rewind:0.05*x,revivePct:0.16*x}),
+    '时间洪流', x=>({rewind:0.05,rewindAtk:0.94*x,hastePct:0.15*x}));
+
+  // 旧版 rarity 仍决定库存、回收和摊位价格。新局按 grade 先抽档位，再在同档里择牌。
+  const GRADES = ['N','R','SR','SSR','UR'];
+  const GRADE_COLORS = { N:'#a7b9ca', R:'#65bff7', SR:'#c2a0ff', SSR:'#ffca63', UR:'#ff8780' };
+  const GRADE_RATES = [
+    [1,100,0,0,0,0], [3,80,20,0,0,0], [4,65,35,0,0,0], [5,50,32,18,0,0],
+    [6,40,28,32,0,0], [8,35,24,31,10,0], [10,33,21,26,11,9], [12,34,18,25,12,11],
+  ];
+  function ratesAt(round) {
+    let row = GRADE_RATES[0];
+    for (const item of GRADE_RATES) if (item[0] <= round) row = item;
+    return Object.fromEntries(GRADES.map((grade,i) => [grade,row[i+1]]));
+  }
+  const refine = {
+    b1:'atkPct', b6:'extraPct', c7:'critEnergy', u5:'healOnUltPct', h8:'hpPct',
+    p6:'poisonDetonatePct', s8:'startShieldPct', m7:'startShieldPct', d6:'dodgeHealPct',
+    d8:'revivePct', e4:'dmgPct', e6:'startShieldPct', e7:'armorPct', e8:'dmgPct',
+    w4:'rewindAtk', w8:'rewindAtk', z4:'energyPct', time_A:'rewind', crit_A:'critDmg',
+  };
+  function sections(fx) {
+    const tags=new Set();
+    for(const k of Object.keys(fx)){
+      if (/^(poison|burn|freeze|mark)/.test(k)) tags.add('减益');
+      else if (/^(startShield|shield|regen|revive|overheal|meal|rewind)/.test(k)) tags.add('增益');
+      else if (/^(extra|counter|summon|bolt|critHeal|critShield|critEnergy|ultExtra|healOn|dodgeHeal|dodgeShield|huntStrike|thorns|critExtra)/.test(k)) tags.add('技能');
+      else tags.add('属性');
+    }
+    return [...tags];
+  }
+  // 周期、层数、经济收益不随升档倍增。每张牌只精炼一个数值，始终以 3★ 为基准。
+  function rankedFx(c,star,legacy=false) {
+    const n=Math.max(1,Math.min(c.arch==='neutral'||legacy?3:5,star||1));
+    const fx=c.fxFn(Math.min(3,n));
+    if (legacy) return fx;
+    if (c.id==='p2') fx.critRate=.03*g(Math.min(3,n));
+    // 有层数的单卡自带基础跳伤。纯增伤词条单独拿到时由引擎补首层。
+    if (fx.poisonStacks && !fx.poisonDps) fx.poisonDps=.02;
+    if (fx.burnStacks && !fx.burnDps) fx.burnDps=.015;
+    if (c.id==='m1') fx.firstButterfly=n-1;
+    if (n<=3 || c.id==='m1') return fx;
+    if (c.id==='p2') { fx.poisonDps=n===4?.025:.0325; return fx; }
+    const key=c.refineKey;
+    if (key==='freezeChance') {
+      fx.shatterPct=(fx.shatterPct||0)+(c.finale?(n===4?.05:.12):(n===4?.04:.10));
+    } else if (key==='dodgePct') {
+      fx.dodgeHealPct=(fx.dodgeHealPct||0)+(n===4?.004:.01);
+    } else {
+      const scaled=fx[key]*(n===4?1.10:1.25);
+      fx[key]=['mealEnergy','critEnergy','startEnergy'].includes(key)?Math.max(fx[key]+n-3,Math.round(scaled)):+scaled.toFixed(6);
+    }
+    return fx;
+  }
   CARDS.forEach((c) => {
-    c.fx = (star) => c.fxFn(Math.max(1, Math.min(MAX_STAR, star || 1)));
-    c.desc = (star) => fxText(c.fx(star || 1)) + (c.note ? '；' + c.note : '');
+    c.grade=c.unlock>=10?'UR':c.unlock>=8?'SSR':c.unlock>=5?'SR':c.unlock>=3?'R':'N';
+    c.tags=sections(c.fxFn(1));
+    const first=c.fxFn(1), last=c.fxFn(3);
+    c.refineKey=last[refine[c.id]] ? refine[c.id] : Object.keys(last).find(k=>last[k]>first[k]) || Object.keys(last)[0];
+    c.fx = (star) => rankedFx(c,star,CONFIG.legacy);
+    c.desc = (star,legacy=CONFIG.legacy) => {
+      const fx=rankedFx(c,star||1,legacy);
+      const firstLayer=!legacy && ((fx.poisonDps&&!fx.poisonStacks)||(fx.burnDps&&!fx.burnStacks));
+      return fxText(fx) + (firstLayer?'，没有施加来源时普攻附加 1 层':'') + (c.note ? '；' + c.note : '');
+    };
     c.archName = ARCHS[c.arch].name;
   });
   const CARD_BY_ID = Object.fromEntries(CARDS.map((c) => [c.id, c]));
@@ -645,7 +847,7 @@
     lobbyHp: 26,
     startGold: 10,
     roundStipend: 5,
-    maxRounds: 14,
+    maxRounds: 16, legacy: false,
     drawCost: 2,
     maxDraws: 5,
     pickCount: 3,
@@ -653,10 +855,11 @@
     pveRounds: [3, 6, 9, 12],
     interestStep: 10,
     interestCap: 5,
-    // 下标 = 轮次（1..14）：败者扣的乱斗生命
-    lossDamage: [0, 3, 4, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8, 9],
-    // 共用牌池每张牌的份数：普通 12 / 稀有 7 / 史诗 4（共 755 份）
+    // 下标 = 轮次（1..16）：败者扣的乱斗生命
+    lossDamage: [0, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 6, 6, 7, 8, 9, 10],
+    // 共用牌池每张牌的份数：普通 12 / 稀有 7 / 史诗 4（每局 515 份）
     poolCopies: { C: 12, R: 7, E: 4 },
+    returnLimit: 10, // 淘汰后下轮归还的非 UR 技能种数，每种一份
     shopSize: 3,
     shopRefreshCost: 1,
     shopPrice: { C: 2, R: 3, E: 5 },
@@ -681,7 +884,7 @@
       sellRefundPct: 0.5,          // 卖牌返还 50%
       freeSwitchRound: 5,          // 第 5 轮起免费转主修一次
     },
-    // 试炼小怪掉落（每只被击倒的小怪独立判定）
+    // 仅供旧赛制读档。新局由 TRIALS.score 按怪物总余血结算。
     mobDrop: {
       cardPct: 0.45,      // 爆一张技能牌（直接从共用牌池抽 1 张未满星的，按玩家流派权重）
       goldPct: 0.30,      // 爆金币
@@ -694,7 +897,35 @@
   };
   const AI_NAMES = ['满血', '量化', '蒸馏', '白嫖', '限流', '降智', '偷懒', '超频', '摸鱼', '开源'];
 
+  // 合招只用于擂台。主修负责触发，副修负责效果，界面和战斗共用门槛。
+  const COMBO = {
+    round: 7, mainNeed: 4, secondNeed: 3,
+    thunder: { at:1, event:'落雷', effect:'雷击敌方英雄造成 65% 攻击伤害，其他敌人受到一半', art:'lightning' },
+    food:    { at:1, event:'开饭', effect:'享用点心，回复 3% 生命上限并充能 5 点', art:'heal' },
+    hunt:    { at:1, event:'本体普攻、额外攻击或大招命中敌方英雄，结算后双方存活且对手生命不高于 50%', effect:'对敌方英雄追击 55% 攻击伤害，半血时翻倍', art:'x-mark' },
+    time:    { at:1, event:'回溯生效', effect:'立即回复已损生命的 12%，最多回复 6% 生命上限', art:'magic-circle' },
+    basic:   { at: 3, event: '本体普攻命中', effect: '下次普攻命中追加 60% 攻击伤害', art: 'slash' },
+    crit:    { at: 1, event: '本体普攻暴击', effect: '下次命中的普攻必定暴击', art: 'crit' },
+    ult:     { at: 1, event: '施放大招', effect: '立即充能 12 点，不受倍率影响', art: 'charge' },
+    heal:    { at: 8, event: '有效治疗达到生命上限', effect: '持续 4 秒，每秒回复 1% 生命上限', art: 'heal' },
+    shield:  { at: 1, event: '护盾击破后存活', effect: '获得 5% 生命上限的护盾', art: 'shield' },
+    poison:  { at: 3, event: '敌方英雄中毒', effect: '额外施毒 3 秒，每秒造成 18% 攻击伤害，穿透护盾', art: 'poison' },
+    freeze:  { at: 1, event: '冻住敌方英雄', effect: '敌方英雄下次普攻推迟 0.35 秒，不延长冻结', art: 'ice' },
+    burn:    { at: 3, event: '敌方英雄灼烧', effect: '额外点燃 2 秒，每秒造成 30% 攻击伤害，溅射召唤物', art: 'fire' },
+    counter: { at: 3, event: '受到普攻伤害后存活', effect: '下次受到普攻伤害后存活，反击 75% 攻击伤害', art: 'counter' },
+    summon:  { at: 3, event: '灵蝶累计命中', effect: '召唤 4 秒灵蝶，满员则为最先离场的灵蝶延长 4 秒', art: 'butterfly' },
+    dodge:   { at: 1, event: '成功闪避', effect: '下一次直接攻击伤害降低 35%，不计闪避', art: 'dodge' },
+    econ:    { at: 4, event: '持有至少 10 金开战并存活', effect: '下次普攻命中按开战每 10 金追加 20% 攻击伤害，最多 60%', art: 'coin' },
+  };
+  function comboTrigger(id) {
+    const c = COMBO[id];
+    if (id === 'hunt') return c.event;
+    const suffix = { heal: '%', poison: ' 层', burn: ' 层', econ: ' 秒' }[id] || ' 次';
+    return c.event + ' ' + c.at + suffix;
+  }
+
   G.DATA = {
+    COMBO, comboTrigger, FINISHERS, GRADES, GRADE_COLORS, GRADE_RATES, ratesAt, rankedFx,
     ARCHS, ARCH_IDS, RARITY, MAX_STAR, g, fxText, MOD_DEFS, SYNERGY_NEEDS,
     HEROES, HERO_BY_ID, SYNERGIES, CARDS, CARD_BY_ID, TREASURES, TREASURE_BY_ID, TREASURE_MAX,
     MOBS, MOB_BY_ID, PVE_WAVES, CONFIG, AI_NAMES, UNLOCK_SCHEDULE,

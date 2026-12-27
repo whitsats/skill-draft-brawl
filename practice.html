@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>千灯夜市 · 新手演练</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcf7b;--ink:#202338;--muted:#6f655e;--paper:#fff6df;--highlight:#be4322;--jade:#0c726a;--serif:"STZhongsong","Songti SC","SimSun",serif}
+body{margin:0;background:radial-gradient(ellipse at 30% 20%,#243b58 0,transparent 55%),linear-gradient(135deg,#121a31,#100e23 85%);color:var(--paper);font:15px/1.5 "Microsoft YaHei","PingFang SC",sans-serif;min-height:100svh;display:grid;align-content:center}
+button,select{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{border:0;background:transparent;padding:0;min-height:44px;font-weight:700}
+button:focus-visible,select:focus-visible{outline:3px solid #278fd0;outline-offset:2px}
+button:disabled{opacity:.53;cursor:default}
+.wrap{width:min(1100px,95%);margin:0 auto;padding:20px 0}
+header,.row,.identity,.links,.hero-title,.choices button,.rule,footer,.meter,.tab,.top{display:flex;align-items:center}
+header,.row,.rule,footer,.top{justify-content:space-between;gap:10px}
+header{padding-bottom:14px}
+.identity{color:var(--gold);gap:12px;font-family:var(--serif);font-size:21px;font-weight:900;letter-spacing:.12em}
+.emblem{width:32px;height:40px;fill:none;stroke:currentColor;stroke-width:1.6}
+.links{gap:16px}
+.links span,footer{font-size:13px;color:#c5c9dc}
+.links button{border:1px solid #eac37a80;color:var(--gold);border-radius:6px;padding:0 16px;background:#1716278a;display:flex;align-items:center;gap:7px}
+.links svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6}
+main{display:grid;grid-template-columns:43% 57%;box-shadow:0 24px 70px #02081985,0 0 0 1px #f8d49c61;border-radius:18px;overflow:hidden}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(0deg,#1b1228 1%,transparent 30%),radial-gradient(circle at 56% 47%,#64546b,#24304c 60%,#151b32)}
+.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#150f26 0%,#191528c9 11%,transparent 36%)}
+.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-4}
+.moon{position:absolute;width:82%;aspect-ratio:1;left:11%;top:16%;z-index:-3;border-radius:50%;background:radial-gradient(ellipse at 52% 41%,#ffedb4 14%,#f9bb72 64%,#cb6346);box-shadow:0 0 60px #f5925369,0 0 0 9px #423440,0 0 0 10px #efc5919e,0 0 0 22px #2d25434d,0 0 0 23px #efc59166}
+.mascot{position:absolute;z-index:-2;width:96%;height:80%;left:2%;top:9%;object-fit:contain;filter:drop-shadow(0 12px 12px #23071088)}
+.hero-title{position:absolute;inset:0 0 auto 0;padding:24px 26px;align-items:flex-start;flex-direction:column;text-shadow:0 2px 6px #101323}
+.hero-title small{font-size:12px;font-weight:bold;color:var(--gold);letter-spacing:.24em}
+h1,h2,h3,p{margin:0}
+h1{font:900 38px/1.32 var(--serif);letter-spacing:.08em}
+.quote{position:absolute;bottom:6%;left:7%;right:7%;font-size:16px;letter-spacing:.04em;text-shadow:0 2px 4px #000}
+.quote strong{display:block;color:var(--gold);font:900 23px/1.5 var(--serif);letter-spacing:.1em;margin-bottom:6px}
+.quote strong:after{content:"";display:inline-block;width:32%;height:1px;vertical-align:middle;margin-left:14px;background:linear-gradient(90deg,#edba77,transparent)}
+.paper{position:relative;background:linear-gradient(94deg,#efdcb8a1,transparent 10%),linear-gradient(160deg,#fff8e8,#f6e7c9);color:var(--ink);padding:24px 32px 28px;min-width:0}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border-bottom:1px solid #a8855b70}
+.tab{justify-content:center;gap:7px;border-bottom:3px solid transparent;font-size:16px;color:#725e50;min-height:50px}
+.tab i{font:700 15px Georgia,serif;color:#937353}
+.tab[aria-pressed=true]{color:#a03821;border-color:#bc4028}
+.tab[aria-pressed=true] i{color:inherit}
+.tab.done i{color:var(--jade);font-family:sans-serif}
+.row{margin:16px 0 7px}
+.number{font-weight:700;font-size:13px;letter-spacing:.08em;color:var(--highlight)}
+#retry{color:#74644f;border:1px solid #b09a754d;border-radius:6px;min-height:36px;padding:0 12px;font-size:13px}
+h2{font:900 clamp(23px,2.1vw,30px)/1.38 var(--serif)}
+#mission{color:var(--muted);margin:6px 0 16px}
+.rule{background:#262943;color:#f9e7ce;font-weight:700;padding:13px 16px;min-height:49px;border-radius:8px;font-size:14px}
+.rule b{color:var(--gold);font-variant-numeric:tabular-nums}
+.rule span:last-child{text-align:right}
+.choices{display:grid;gap:9px;margin-top:14px}
+.choices button{gap:13px;padding:10px 12px;background:#fffbf1;box-shadow:0 2px 0 #b79d7245;border:1px solid #dcc59b;border-radius:9px;min-height:66px;text-align:left;color:var(--ink);transition:background .15s,border-color .15s}
+@media(hover:hover){.choices button:hover{background:#fff4d4;border-color:#bd9059} .links button:hover{background:#342a38}}
+.choices button[aria-pressed=true]{background:#ffebc598;border:1px solid #bd5b28;box-shadow:inset 0 0 0 1px #d68d40}
+.choices button[aria-pressed=true] .tip{color:#ad4b21}
+.badge{display:grid;place-items:center;background:linear-gradient(138deg,#433b69,#2b2549);border:1px solid #a29191;width:40px;height:40px;flex:none;box-shadow:inset 0 0 0 3px #4a3c5877;border-radius:9px 2px;color:#ffdf98;font:900 21px var(--serif)}
+.badge.green{color:#d3f7dd;background:linear-gradient(145deg,#388483,#14464f)}
+.badge.red{color:#ffe5a9;background:linear-gradient(145deg,#c45638,#8d291f)}
+.choices strong{font-size:16px;display:block;line-height:1.4}
+.choices small{font-size:13px;color:#655b57;font-weight:400;display:block;margin-top:2px}
+.tip{font-size:12px;white-space:nowrap;margin-left:auto;color:#756553}
+#result{display:flex;align-items:center;min-height:64px;font-size:14px;line-height:1.6;color:#655340;padding:10px 0}
+#result[data-tone=bad]{color:#a03821}#result[data-tone=ok]{color:#016258;font-weight:700}
+#action{border:1px solid #c78732;border-radius:9px;width:100%;min-height:49px;letter-spacing:.08em;background:linear-gradient(#ffe29a,#f5bb55);box-shadow:inset 0 0 0 2px #ffedbd82,0 3px #b47831;font-size:16px;color:#4a2a19}
+#action:not(:disabled):active{transform:translateY(2px);box-shadow:none}
+footer{padding:16px 4px 0}
+footer a{color:var(--gold);text-decoration:none;padding:7px 0}
+dialog{width:min(660px,94vw);max-height:88svh;overflow:auto;background:#fff4da;color:var(--ink);border-radius:16px;border:1px solid #ffdfa3;padding:0;box-shadow:0 16px 64px #0006;overscroll-behavior:contain}
+dialog::backdrop{background:#050717ba;backdrop-filter:blur(4px)}
+.top{position:sticky;top:0;background:#292741;color:var(--paper);padding:10px 18px;z-index:1}
+.top button{padding:0 12px;color:var(--gold)}
+.book{padding:18px}
+select{height:44px;border:1px solid #c4ae80;border-radius:6px;background:#fffaf0;padding:0 6px;width:100%;color:var(--ink);font-weight:bold}
+.selects{display:grid;grid-template-columns:1fr 2fr;gap:9px}
+.book p{font-size:14px;color:var(--muted);margin:14px 0}
+#skill{font-size:16px}
+#skill h3{color:var(--highlight);margin-bottom:6px}
+#skill div{padding:10px 0;display:grid;grid-template-columns:58px auto;gap:8px;border-top:1px solid #c5ad7b70}
+#skill b{color:var(--jade)}
+#skill div:last-child b{color:#a65b25}
+@media(max-width:900px){
+.paper{padding:14px 18px 24px}.hero-title{padding:18px}main{grid-template-columns:38% 62%}.quote{font-size:14px}.tab{font-size:15px}
+}
+@media(max-width:720px){
+body{display:block}.wrap{width:100%;max-width:560px;padding:0 0 env(safe-area-inset-bottom)}
+header{padding:6px 14px}.identity{font-size:17px;gap:6px}.emblem{width:22px;height:30px}
+.links{gap:10px}.links button{padding:0 10px;font-size:14px}.links span{font-size:12px}
+main{display:block;border-radius:0;box-shadow:none}.hero{height:clamp(132px,calc(100svh - 670px),215px)}
+.moon{width:46%;left:53%;top:7%}.mascot{top:0;left:49%;height:115%;width:51%;object-position:top center}
+.hero-title{padding:0 0 0 5%;top:13%}.hero-title small{font-size:11px}h1{font-size:29px}
+.quote{bottom:13%;left:5%;width:44%;font-size:13px}.quote strong{display:none}
+.paper{padding:5px 5% 22px}.tab{gap:5px;min-height:44px;font-size:14px}.tab i{font-size:12px}
+.row{margin:10px 0 3px}#retry{min-height:36px}h2{font-size:23px}
+#mission{margin:4px 0 12px;font-size:14px}.rule{min-height:44px;padding:9px 11px;font-size:13px}
+.choices{margin-top:10px;gap:8px}.choices button{gap:9px;padding:9px;min-height:62px}.badge{width:34px;height:36px;font-size:18px}
+.choices strong{font-size:15px}.choices small{font-size:12px}.tip{font-size:11px}
+#result{font-size:13px;min-height:61px}#action{min-height:47px}
+footer{padding:6px 14px 9px;font-size:11px}.book{padding:14px}#skill{font-size:14px}
+}
+@media(max-width:720px) and (max-height:735px){
+header{padding:0 12px}.links button{min-height:36px}.hero{height:104px}h1{font-size:25px}.hero-title{top:19%}
+.quote{bottom:7%;font-size:12px;line-height:1.35;width:47%}.hero-title small{display:none}.mascot{width:45%;left:49%;height:137%}
+.paper{padding:2px 4% 14px}.row{margin:4px 0 0}.tab{min-height:40px}h2{font-size:21px}
+.rule{min-height:37px;padding:6px 9px}#mission{font-size:13px;margin:2px 0 8px}.choices{gap:5px;margin-top:7px}
+.choices button{padding:6px 9px;min-height:53px}.choices small{margin:0}#action{min-height:44px}#result{min-height:50px;padding:6px 0}}
+@media(max-width:365px){.links{gap:6px}.links button{padding:0 6px}.identity{font-size:16px}.tab{gap:4px;font-size:13px}.tip{font-size:11px}.rule{font-size:12px}.choices button{gap:7px}.choices strong{font-size:14px}}
+@media(max-width:720px) and (max-height:735px){footer{padding:0 12px 2px}}
+@media(max-width:720px) and (max-height:606px){
+.hero{height:62px}.quote{display:none}.mascot{top:-19%;height:201%;left:51%;width:41%}.hero-title{top:20%}h1{font-size:23px}
+#result{min-height:44px;line-height:1.4}header{padding:0 8px}.row{margin:1px 0}.choices button{min-height:50px;padding:5px 8px}.tab{min-height:38px}
+}
+.choices button:disabled[aria-pressed=true]{opacity:1;border-color:#238279;background:#e1f0df}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#cover canvas{position:absolute;width:100%;height:100%;object-fit:contain;object-position:center}
+@media(min-width:721px){.mascot{width:85%;left:7.5%;top:19%;height:58%}}
+@media(max-width:720px){#cover canvas{object-position:center 20%}.quote strong:after{display:none}.quote strong{font-size:15px;letter-spacing:normal}}
+#manual{overflow:auto;overscroll-behavior:contain}
+.links #practice-sound{justify-content:center;width:36px;padding:0;min-height:36px;font-size:17px}
+@media(max-width:410px){.links #guide svg{display:none}.links{gap:6px}header{gap:4px}.identity{letter-spacing:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="identity">
+ <svg class="emblem" aria-hidden="true" viewBox="0 0 32 40"><path d="M16 1v4M9 6h14M9 30h14M16 31v8M12 32v4M20 32v4M9 8h14l6 6v8l-6 6H9l-6-6v-8zM11 8l-3 6v8l3 6M21 8l3 6v8l-3 6"/><path d="M12 18l4-6 4 6-4 6z" fill="currentColor"/></svg>
+ 千灯夜市
+ </div>
+ <div class="links">
+  <span id="progress">已完成 0/3</span>
+  <button id="guide"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C8 3 6 4 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4 0-6-1-10 2v14"/></svg>流派图鉴</button>
+  <button id="practice-sound" data-action="toggle-sound" aria-label="全部静音">♫</button>
+ </div>
+</header>
+<main>
+<section class="hero">
+ <svg class="sky" aria-hidden="true" viewBox="0 0 440 560" preserveAspectRatio="xMidYMid slice">
+ <defs><pattern id="lights" width="89" height="77" patternUnits="userSpaceOnUse"><circle cx="18" cy="18" r="1.6" fill="#ffc872"/><circle cx="45" cy="24" r=".8" fill="#fffbe4"/><path d="M62 53l1.5 5 3 1-3 1-1.5 5-1.5-5-3-1 3-1z" fill="#ffe2be"/></pattern></defs>
+ <rect width="440" height="560" fill="url(#lights)" opacity=".55"/>
+ <g stroke="#efbd78" fill="none" opacity=".45"><path d="M374 0v94m-14 14 8-11h12l8 11v29l-8 11h-12l-8-11zM374 148v17M414 0v32m-10 9 5-7h10l5 7v19l-5 7h-10l-5-7zM414 67v13M34 126v76m-10 9 5-7h10l5 7v19l-5 7H29l-5-7zM34 237v13"/></g>
+ </svg>
+ <div class="moon"></div><div class="mascot" id="cover"></div>
+ <div class="hero-title"><small>夜市研习录 &nbsp; ◆ &nbsp; 独立练习</small><h1>新手演练</h1></div>
+ <div class="quote"><strong id="author"></strong><span id="voice"></span></div>
+</section>
+<section class="paper">
+ <nav aria-label="任选练习">
+  <button class="tab"><i>01</i>选技升星</button>
+  <button class="tab"><i>02</i>主副合招</button>
+  <button class="tab"><i>03</i>破盾挑战</button>
+ </nav>
+ <div class="row"><span class="number" id="round"></span><button id="retry">重练本课</button></div>
+ <h2 id="title"></h2>
+ <p id="mission"></p>
+ <div class="rule" id="status"></div>
+ <div class="choices" id="picks"></div>
+ <p id="result" role="status" aria-live="polite"></p>
+ <button id="action" disabled>选择一个方案</button>
+</section>
+</main>
+<footer><span>演练不影响正式对战</span><a href="./index.html">返回选角 →</a></footer>
+</div>
+<dialog id="manual" aria-labelledby="guide-title">
+ <div class="top"><h2 id="guide-title">流派图鉴</h2><button id="close">关闭 ×</button></div>
+ <div class="book">
+ <div class="selects"><select id="arch" aria-label="流派"></select><select id="card" aria-label="技能"></select></div>
+ <p>每系 7 种常规技能和 1 个终极位。N、R、SR、SSR、UR 分别从第 1、3、5、8、10 轮开始开放，每张技能另有首开轮次。</p>
+ <div id="skill" aria-live="polite"></div>
+ <p>每系 3 个 UR 中每局随机开放 1 个。同系集齐 8 种且有 5 种达到 3★，可花 4 金和 1 份同系材料升档，最多升档 4 次。</p>
+ </div>
+</dialog>
+<script src="js/data.js?v=53"></script>
+<script src="js/engine.js?v=53"></script>
+<script src="js/trials.js?v=53"></script>
+<script src="js/trial-art.js?v=53"></script>
+<script src="assets/audio/foley.js?v=55"></script>
+<script src="js/audio.js?v=57"></script>
+<script>
+'use strict';
+// 此页可直接打开。练习只保留本页的选择，不运行正式游戏或写入浏览器存储。
+const get = id => document.getElementById(id);
+function soundLabel(){
+ const btn=get('practice-sound');
+ btn.textContent=SFX.muted()?'静':'♫';
+ btn.title=SFX.muted()?'开启声音':'全部静音';
+ btn.setAttribute('aria-label',btn.title);
+}
+get('practice-sound').onclick=()=>{SFX.toggle();soundLabel()};
+soundLabel();
+const tabs = [...document.querySelectorAll('.tab')];
+const shield=Math.ceil(TRIALS.matchWave(ENGINE,12)[0].hp*.1);
+const chapters = [
+ {round:'第 3 轮夜市 · 同名与异名',voice:'同名升星，异名凑羁绊。',name:'先升星，再凑齐三种普攻',
+  task:'你有「锋锐提示词」和「手速拉满」，都为 1★。',button:'拿取技能',
+  start:'第一步，给「锋锐提示词」升到 2★。',success:'普攻达到 3 种，激活「起手式」。普攻伤害 +28%。',
+  options:[
+   ['锋','锋锐提示词','攻击力 +8% · 普攻伤害 +12%','普攻 · N',''],
+   ['续','接着写','每 4 次普攻追加 1 次连击','普攻 · R','red'],
+   ['准','火力校准','攻击力 +7% · 暴击率 +3%','中立 · N','green']]},
+ {round:'第 7 轮夜市 · 免费改副修',voice:'灵蝶再多，也怕一把火。',name:'让合招波及对手的灵蝶',
+  task:'主修普攻已达 4 种，当前副修护盾只有 2 种。',button:'确认副修',
+  start:'先预览效果，再选一种能同时伤到灵蝶的副修。',success:'合招已就绪。第 3 次普攻命中后点火，灼烧溅射敌方灵蝶。本场只触发一次。',
+  options:[
+   ['盾','保留护盾','触发后获得一层护盾','已有 2 种',''],
+   ['愈','改为回复','触发后持续回血 4 秒','已有 3 种','green'],
+   ['焰','改为灼烧','点燃英雄，灼烧溅射召唤物','已有 3 种','red']]},
+ {round:'第 12 轮首领 · 首次计费',voice:'破不了盾，就得付账。',name:'在结算前击破计量盾',
+  task:'主机还剩 70% 生命。比较接下来 3 秒的伤害。',button:'试算破盾',
+  start:'以下是练习用的伤害总值。大招破盾翻倍，毒伤直接穿盾。无需抢按。',success:'1,200 × 2 = 2,400，足以破盾，取消这次冲击。主机剩 35% 生命时会再次计费。',
+  options:[
+   ['击','普通连击','3 次命中，各造成 600 伤害','普攻',''],
+   ['星','角色大招','造成 1,200 大招伤害','双倍破盾','red'],
+   ['毒','持续中毒','对本体造成 3,000 毒伤','穿盾','green']]}
+];
+let active = 0;
+const fresh = () => ({step:0,pick:-1,done:false,msg:'',tone:''});
+const states = chapters.map(fresh);
+function message(str,tone='') {
+ const s=states[active];
+ s.msg=str;s.tone=tone;
+ get('result').textContent=str; get('result').dataset.tone=tone;
+}
+function present(){
+ const c=chapters[active],s=states[active],done=states.filter(a=>a.done).length;
+ tabs.forEach((t,i)=>{
+  t.setAttribute('aria-pressed',String(i===active));
+  t.classList.toggle('done',states[i].done);
+  t.querySelector('i').textContent=states[i].done?'✓':'0'+(i+1);
+ });
+ get('progress').textContent='已完成 '+done+'/3';
+ const id=['m404','mojibake','meter'][active];
+ TRIAL_ART.mount(get('cover'),id,600);
+ get('author').textContent=TRIAL_ART.entries[id][5];
+ get('voice').textContent=c.voice;get('round').textContent=c.round;
+ get('title').textContent=s.done?(done===3?'三课全部完成':'本课完成'):c.name;
+ get('mission').textContent=s.done?['同名强化技能，异名推进羁绊。','主修决定何时触发，副修决定触发什么。','破盾能打断结算，穿盾能伤害主机。'][active]:
+ active===0&&s.step?'第二步，再拿一种普攻技能，凑齐 3 种。':c.task;
+ const values=[
+  ['锋锐提示词 <b>'+(s.step?'2':'1')+'★</b>','普攻 <b>'+(s.done?'3':'2')+' / 3 种</b>'],
+  ['主修 <b>普攻 4 / 4</b>','副修 <b>'+(s.done?'灼烧 3':'护盾 2')+' / 3</b>'],
+  ['计量盾 <b>'+(s.done?'已击破':shield.toLocaleString('zh-CN'))+'</b>','冲击 <b>'+(s.done?'已取消':'3 秒蓄力')+'</b>']
+ ][active];
+ get('status').innerHTML=values.map(v=>'<span>'+v+'</span>').join('');
+ get('picks').innerHTML=c.options.map(([mark,name,desc,tip,color],i)=>{
+  if(active===0&&i===0&&s.step) desc='攻击力 +12% · 普攻伤害 +18%';
+  return '<button type="button" data-pick="'+i+'" aria-pressed="'+(i===s.pick)+'" '+(s.done?'disabled':'')+'><span class="badge '+color+'" aria-hidden="true">'+mark+'</span><span><strong>'+name+'</strong><small>'+desc+'</small></span><span class="tip">'+tip+'</span></button>';
+ }).join('');
+ message(s.msg||c.start,s.tone);
+ const act=get('action');
+ act.disabled=!s.done&&s.pick===-1;
+ act.textContent=s.done?(done===3?'重新练习三课':'下一课'):(s.pick>=0?c.button:'选择一个方案');
+}
+function preview(i) {
+ const s=states[active];if(s.done)return;
+ SFX.play('select');
+ s.pick=i;
+ const notes=[
+  [s.step?'还能升到 3★，但仍只有两种普攻技能。':'1★ → 2★，攻击力从 +8% 到 +12%，普攻伤害从 +12% 到 +18%。',
+   s.step?'新学「接着写」后，普攻技能将从 2 种变成 3 种。':'这张会凑齐 3 种普攻，第一步先练同名升星。','中立也能加攻击力，不计入普攻羁绊。'],
+  ['护盾只有 2 种，合招尚缺 1 种。','能发动合招，效果是恢复生命。','第 3 次普攻命中后点燃对方英雄，还能伤到灵蝶。'],
+  ['三次普通攻击合计 1,800，对护盾按原值结算。','1,200 点大招伤害对护盾按两倍结算。','毒伤穿过计量盾，直接扣主机的生命。']
+ ];
+ message(notes[active][i]);present();
+ get('picks').children[i].focus({preventScroll:true});
+}
+get('picks').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b) preview(+b.dataset.pick);});
+function change(i){active=i;SFX.play('click');present()}
+tabs.forEach((t,i)=>t.onclick=()=>change(i));
+get('retry').onclick=()=>{SFX.play('click');states[active]=fresh();present()};
+get('action').onclick=()=>{
+ const s=states[active];
+ if(s.done){
+  if(states.every(x=>x.done)){states.forEach((_,i)=>states[i]=fresh());change(0)}
+  else {let i=(active+1)%3;while(states[i].done)i=(i+1)%3;change(i)}
+  tabs[active].focus({preventScroll:true});return;
+ }
+ if(s.pick<0)return;
+ const good=[s.step?1:0,2,1][active];
+ if(s.pick!==good){
+  const tip=active===0?(s.step?'还差一种普攻，试试没有学过的「接着写」。':'拿同名技能才能升星。再选一次。'):
+   active===1?(s.pick===0?'护盾还差一种，试试已有 3 种的副修。':'回复能保命，这次目标是打到灵蝶。'):
+   s.pick===0?'计量盾还剩 '+(shield-1800)+'，主机发动冲击。试试能双倍破盾的大招。':'本体受到毒伤，计量盾还剩 '+shield.toLocaleString('zh-CN')+'。冲击照常释放。';
+  SFX.play('dodge');message(tip,'bad');s.pick=-1;
+ }else if(active===0&&!s.step){
+  SFX.play('upgrade');
+  s.step=1;s.pick=-1;message('「锋锐提示词」升到 2★，普攻仍是 2 种。现在尝试解锁羁绊。','ok');
+ }else{
+  s.done=true;SFX.play(states.every(x=>x.done)?'win':'pick');message(chapters[active].success,'ok');
+ }
+ present();
+ if(!s.done)get('picks').firstElementChild.focus({preventScroll:true});
+};
+
+// 与正式对局共用技能定义。此处展示全部可能的轮转结果。
+const book=Object.fromEntries([...DATA.ARCH_IDS,'neutral'].map(id=>[
+ DATA.ARCHS[id].name, DATA.CARDS.filter(c=>c.arch===id).sort((a,b)=>a.unlock-b.unlock)
+   .map(c=>[c.unlock,c.grade,c.name,c.tags.join(' · '),...Array.from({length:id==='neutral'?3:5},(_,i)=>c.desc(i+1))])
+]));
+const arch=get('arch'),card=get('card'),manual=get('manual');
+for(const name of Object.keys(book)) arch.add(new Option(name==='中立'?name:name+'系',name));
+function populate(){
+ card.replaceChildren();
+ book[arch.value].forEach(([round,grade,name],i)=>card.add(new Option(grade+' · '+name,String(i))));
+ showSkill();
+}
+function showSkill(){
+ const [round,grade,name,type,...fx]=book[arch.value][+card.value];
+ const root=get('skill');root.replaceChildren();
+ const heading=document.createElement('h3');
+ heading.textContent='第 '+round+' 轮起 · '+type+(grade==='UR'?' · 流派终极':'');
+ root.append(heading);
+ fx.forEach((val,i)=>{
+  const line=document.createElement('div'),label=document.createElement('b'),content=document.createElement('span');
+  label.textContent=(i+1)+'★';content.textContent=val;
+  line.append(label,content);root.append(line);
+ });
+}
+arch.onchange=populate;card.onchange=showSkill;
+get('guide').onclick=()=>{SFX.play('click');manual.showModal();manual.scrollTop=0};
+get('close').onclick=()=>{SFX.play('click');manual.close()};
+populate();present();
+</script>
+</body>
+</html>

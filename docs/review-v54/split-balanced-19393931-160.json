@@ -1,0 +1,45 @@
+{
+  "hunt": {
+    "win": 199,
+    "lose": 223,
+    "used_win": 100,
+    "zero_win": 55,
+    "used_lose": 15,
+    "pending_win": 41,
+    "zero_lose": 5,
+    "miss_lose": 197,
+    "pending_lose": 6,
+    "miss_win": 3
+  },
+  "all": {
+    "used_lose": 2913,
+    "used_win": 2997,
+    "zero_win": 377,
+    "pending_win": 225,
+    "zero_lose": 288,
+    "miss_lose": 778,
+    "pending_lose": 110,
+    "miss_win": 487
+  },
+  "any": {
+    "basic": 26,
+    "counter": 2
+  },
+  "extra": {
+    "basic_miss_win": 103,
+    "basic_miss_lose": 278,
+    "shield_miss_win": 266,
+    "shield_miss_lose": 28
+  },
+  "hunt65": {
+    "fights": 393,
+    "used": 201,
+    "winToWin": 198,
+    "loseToLoss": 217,
+    "zero": 39,
+    "pending": 31,
+    "miss": 151,
+    "loseToWin": 6,
+    "winToLoss": 1
+  }
+}

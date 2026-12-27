@@ -1470,7 +1470,8 @@
     const t = opts.t || 0, seed = opts.seed || 0, dir = opts.dir || 1;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.translate(Math.round(x - 32 * block), Math.round(y - 80 * block));
+    // 战斗画布有 2 倍分辨率，保留平滑位移，避免缓动时整像素跳格。
+    ctx.translate(x - 32 * block, y - 80 * block);
     ctx.scale(block, block);
     if (opts.alpha != null) ctx.globalAlpha *= opts.alpha;
     if (opts.frame) {
@@ -1687,12 +1688,21 @@
     ctx.restore();
   }
 
+  // 翅膀开合对称，同一色组复用 17 个像素帧，避免每只灵蝶每帧重算多边形扫描线。
+  const butterflyFrames = new Map();
   function drawButterfly(ctx, x, y, block, col, light, phase, alpha) {
+    const f = Math.round(16 * (1 - Math.abs(Math.sin(phase || 0))));
+    const key = col + ':' + light + ':' + f;
+    let frame = butterflyFrames.get(key);
+    if (!frame) {
+      frame = document.createElement('canvas');
+      frame.width = 42; frame.height = 12;
+      drawButterflyArt(kit(frame.getContext('2d')), 21, 6, 1, col || '#b78cff', light || '#f0dcff', f / 32);
+      butterflyFrames.set(key, frame);
+    }
     ctx.save();
-    ctx.translate(Math.round(x), Math.round(y));
-    ctx.scale(block, block);
     if (alpha != null) ctx.globalAlpha *= alpha;
-    drawButterflyArt(kit(ctx), 0, 0, 1, col || '#b78cff', light || '#f0dcff', 0.5 + 0.5 * Math.sin(phase || 0));
+    ctx.drawImage(frame, x - 21 * block, y - 6 * block, 42 * block, 12 * block);
     ctx.restore();
   }
 

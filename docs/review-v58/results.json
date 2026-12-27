@@ -1,0 +1,115 @@
+{
+  "games": 480,
+  "battles": 23923,
+  "finals": 65,
+  "blocked": 0,
+  "noSpend": 0,
+  "returns": 27960,
+  "highReturns": 3507,
+  "firstAtEight": [
+    0,
+    74,
+    68,
+    77,
+    67,
+    58,
+    68,
+    68
+  ],
+  "firstAtTen": [
+    0,
+    68,
+    64,
+    71,
+    73,
+    77,
+    69,
+    58
+  ],
+  "playerFate": 192,
+  "playerWish": 195,
+  "aiFate": 1279,
+  "aiWish": 1423,
+  "aiFirst": [
+    0,
+    1064,
+    1100,
+    1078,
+    1083,
+    1085,
+    1133,
+    1056
+  ],
+  "rounds": {
+    "10": {
+      "tables": 480,
+      "allSSRExhausted": 3,
+      "allURExhausted": 0,
+      "seats": 3401,
+      "mainUR": 2536,
+      "mainSSR": 2046,
+      "seven": 1523,
+      "missingSSR": 757
+    },
+    "11": {
+      "tables": 480,
+      "allSSRExhausted": 38,
+      "allURExhausted": 1,
+      "seats": 3053,
+      "mainUR": 2450,
+      "mainSSR": 2010,
+      "seven": 1274,
+      "missingSSR": 622
+    },
+    "12": {
+      "tables": 480,
+      "allSSRExhausted": 214,
+      "allURExhausted": 98,
+      "seats": 2569,
+      "mainUR": 2269,
+      "mainSSR": 1851,
+      "seven": 990,
+      "missingSSR": 477
+    },
+    "13": {
+      "tables": 480,
+      "allSSRExhausted": 322,
+      "allURExhausted": 264,
+      "seats": 2141,
+      "mainUR": 1911,
+      "mainSSR": 1588,
+      "seven": 757,
+      "missingSSR": 366
+    },
+    "14": {
+      "tables": 480,
+      "allSSRExhausted": 357,
+      "allURExhausted": 355,
+      "seats": 1690,
+      "mainUR": 1530,
+      "mainSSR": 1288,
+      "seven": 556,
+      "missingSSR": 266
+    },
+    "15": {
+      "tables": 476,
+      "allSSRExhausted": 335,
+      "allURExhausted": 383,
+      "seats": 1276,
+      "mainUR": 1155,
+      "mainSSR": 1001,
+      "seven": 379,
+      "missingSSR": 182
+    },
+    "16": {
+      "tables": 403,
+      "allSSRExhausted": 289,
+      "allURExhausted": 341,
+      "seats": 890,
+      "mainUR": 803,
+      "mainSSR": 710,
+      "seven": 266,
+      "missingSSR": 124
+    }
+  }
+}

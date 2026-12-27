@@ -67,7 +67,7 @@ function makeEnv(seed = 20261225) {
     removeItem: (k) => { delete store[k]; },
   };
   vm.createContext(ctx);
-  for (const f of ['data.js', 'engine.js', 'game.js']) {
+  for (const f of ['data.js', 'trials.js', 'engine.js', 'game.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, 'js', f), 'utf8'), ctx, { filename: f });
   }
   return { ctx, store, D: ctx.DATA, E: ctx.ENGINE, G: ctx.GAME, C: ctx.DATA.CONFIG };
@@ -333,7 +333,7 @@ section('v52.0 · 淘汰轮次优先排序与后台完赛续算', () => {
   env2.G.finishTournament();
   const runDone = env2.G.run;
   assertEq(runDone.tournamentFinished, true, '续算后 tournamentFinished=true');
-  assert(runDone.tournamentEndRound >= 6 && runDone.tournamentEndRound <= 14, '记录真实赛事结束轮次');
+  assert(runDone.tournamentEndRound >= 6 && runDone.tournamentEndRound <= env2.D.CONFIG.maxRounds, '记录真实赛事结束轮次');
   assertEq(runDone.round, 6, '玩家视图轮次仍为 6，不被后台续算污染');
   assertEq(runDone.players[0].rank, exitRank, '续算前后玩家最终名次保持不变');
   assertEq(runDone.players[0].gold, goldBeforeCont, '续算不给玩家重复发金币');
@@ -342,7 +342,7 @@ section('v52.0 · 淘汰轮次优先排序与后台完赛续算', () => {
   assertEq(new Set(runDone.ranking).size, 8, '8 人名次不重复');
   assertEq(runDone.championId, runDone.ranking[0], '只产生唯一冠军且等于第 1 名');
   const aliveEnd = runDone.players.filter((p) => p.alive).length;
-  assert(aliveEnd <= 1 || runDone.tournamentEndRound === 14, '完赛条件成立（剩 <=1 人或打满 14 轮）');
+  assert(aliveEnd <= 1 || runDone.tournamentEndRound === env2.D.CONFIG.maxRounds, '完赛条件成立（剩 <=1 人或打满赛制轮次）');
 
   // 3c. 提前夺冠（第 12 轮其余 7 人全灭，玩家存活）
   const env3 = makeEnv(202612);
@@ -550,8 +550,10 @@ section('v52.1 · 人名精简、升档材料预告与第 8 轮提示', () => {
   // 升档预览包含材料牌与剩余份数
   const P = G.run.players[0];
   P.gold = 20;
-  P.cards = { m1: 3, m2: 3, m3: 3, m4: 3, m5: 3, m6: 1, m7: 1, m8: 1 };
-  const pchk = G.canPromoteCard('m1');
+  G.run.round=10;
+  const active=G.activeCards(G.run.opened[0]);
+  P.cards = Object.fromEntries(active.map((c,i)=>[c.id,i<5?3:1]));
+  const pchk = G.canPromoteCard(active[0].id);
   assertEq(pchk.ok, true, '满阶 3★ 牌可升档');
   assert(pchk.material && pchk.material.name && typeof pchk.materialLeft === 'number' && pchk.materialLeft > 0, 'canPromoteCard 返回将消耗材料与剩余份数');
 });

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>合招试配 · 选技大乱斗 v53 提案</title>
+<style>
+  * {box-sizing:border-box}
+  :root {--night:#201a31;--gold:#ffcf72;--jade:#99eed6;--page:#fff4dc;--ink:#322136;--edge:#684d68}
+  body {margin:0;color:var(--page);font:16px/1.55 "Microsoft YaHei","PingFang SC",sans-serif;
+    background:repeating-linear-gradient(135deg,#eee1ff05 0 1px,transparent 1px 23px),var(--night)}
+  main {width:min(962px,100%);padding:22px 22px 30px;margin:auto}
+  button,select {font:inherit;color:inherit;cursor:pointer}
+  button {border:none;padding:0;background:none;font-weight:700}
+  button:disabled {opacity:.35;cursor:default}
+  :focus-visible {outline:3px solid #397ee5;outline-offset:2px}
+  header,nav,.pickers,.counter,.rule,.heading,.cap,footer {display:flex;align-items:center}
+  header,footer,.rule,.heading,.cap {justify-content:space-between;gap:12px}
+  .heading {justify-content:flex-start;gap:10px}
+  .sign {color:var(--ink);background:var(--gold);padding:4px 7px;font-size:18px;font-weight:900;border-radius:7px;box-shadow:0 3px #bc803e}
+  h1,h2,p {margin:0}
+  h1 {font-size:21px}
+  header p {font-size:13px;color:var(--gold)}
+  .reset {padding:8px 14px;border:1px solid #9d859c;border-radius:8px;font-size:14px}
+  .panel {margin-top:20px;border-radius:20px;overflow:hidden;background:var(--page);color:var(--ink);border:3px solid #100e20;box-shadow:0 5px #110c1d}
+  .scene {position:relative;isolation:isolate;padding:26px 32px;display:flex;align-items:center;min-height:242px;color:var(--page);
+    background:radial-gradient(ellipse 36% 95% at 80% 70%,var(--aura),transparent),linear-gradient(135deg,#342343,#302647 65%,#21192f)}
+  .scene:before {content:"";position:absolute;inset:0;z-index:-2;opacity:.55;background-image:radial-gradient(#f8dca5 1px,transparent 1px),radial-gradient(#ffd799 1px,transparent 1px);background-size:79px 73px,127px 103px;background-position:23px 12px,61px 34px;mask-image:linear-gradient(90deg,transparent 38%,black 88%)}
+  .art {position:absolute;right:0;inset-block:0;width:38%;z-index:-1;pointer-events:none}
+  .art img {position:absolute;object-fit:contain}
+  #hero {width:91%;right:0;top:49%;transform:translateY(-50%);height:108%}
+  #effect {width:43%;left:0;top:19%;filter:drop-shadow(0 0 16px var(--aura))}
+  .copy {width:65%}
+  #status {display:block;min-height:23px;color:var(--jade);font-weight:700;font-size:14px}
+  #status.off {color:var(--gold)}
+  .names {font-weight:900;line-height:1.3;font-size:clamp(32px,5vw,50px);margin:7px 0 13px;letter-spacing:.045em}
+  .names i {font-weight:400;font-size:.8em;margin:0 .22em}
+  .line {display:flex;gap:11px;align-items:baseline;font-size:17px;margin-top:8px}
+  .line b {font-size:13px;flex:none;color:var(--gold)}
+  .line span {font-weight:600;text-wrap:balance}
+  .pickers {padding:19px 26px 12px;gap:20px}
+  .pick {flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
+  .input {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700}
+  select {font-size:19px;color:var(--ink);font-weight:900;border:2px solid var(--ink);background:#fffaf0;border-radius:8px;padding:6px 9px}
+  .counter {background:#ebddc4;border-radius:8px}
+  .counter button {width:38px;height:40px;font-size:20px}
+  .counter output {font-weight:700;font-size:15px;min-width:3em;text-align:center}
+  #swap {font-size:15px;color:#fff5d7;background:#563e64;padding:9px 18px;border-radius:9px;box-shadow:0 3px #312337}
+  .rule {padding:8px 26px 15px;font-size:14px;color:#655064}
+  .rule strong {color:#423041}
+  .below {margin-top:27px}
+  .cap {flex-wrap:wrap;gap:4px 18px}
+  h2 {font-size:18px}
+  .cap span,footer {color:#d8cce0;font-size:13px}
+  .grid {display:grid;grid-template-columns:1fr 1fr;gap:0 22px;margin-top:8px}
+  .row {text-align:left;display:flex;gap:12px;align-items:center;border-bottom:1px solid #503f5b;padding:10px 7px;font-weight:500;min-height:61px;font-size:14px;line-height:1.5}
+  .row[hidden] {display:none}
+  .row b {font-size:16px;color:var(--tone);flex:none}
+  .row strong {color:var(--jade);font-size:12px;font-weight:600;flex:none;margin-left:auto}
+  .row[aria-pressed=true] {background:#44314f;box-shadow:inset 3px 0 var(--gold)}
+  .row[aria-pressed=true] b {color:var(--gold)}
+  .row img {width:38px;height:38px;object-fit:contain;flex:none;margin-right:-5px;transform:scale(1.25)}
+  .reset:hover,.row:hover {background-color:#523b61}
+  #swap:hover {background:#765184}
+  .counter button:not(:disabled):hover {color:#ae3529}
+  nav {gap:5px 14px;margin-top:20px;flex-wrap:wrap;font-size:14px;color:#d8cce0}
+  nav button {padding:6px 0;color:var(--gold)}
+  #example {color:var(--jade);border-bottom:1px dashed currentColor}
+  #hand {margin-top:10px;font-size:14px;color:var(--jade)}
+  footer {margin-top:22px;flex-wrap:wrap}
+  @media(max-width:840px){
+    .pick {justify-content:center;flex-direction:column}
+    .pickers {padding-inline:16px;gap:10px}
+    .grid {grid-template-columns:1fr}
+    .line {font-size:16px}
+    .rule {font-size:13px}
+  }
+  @media(max-width:580px){
+    main {padding:14px 12px}
+    header {gap:6px}
+    .heading {gap:7px}
+    header p {font-size:12px}
+    h1 {font-size:17px}
+    .sign {font-size:15px}
+    .reset {font-size:13px;padding:7px 10px}
+    .panel {margin-top:13px;border-width:2px;border-radius:15px}
+    .scene {min-height:218px;padding:15px;align-items:flex-start}
+    .names {font-size:30px;margin:8px 0 20px}
+    .art {width:38%;height:112px;right:-2%}
+    #effect {top:34%;left:-2%}
+    .copy {width:100%}
+    #status {font-size:13px;max-width:68%}
+    .line {font-size:15px;margin-top:7px;gap:8px}
+    .pickers {padding:15px 7px 9px;gap:5px}
+    .input {font-size:13px;gap:5px}
+    select {font-size:16px;padding:7px 3px;min-height:40px}
+    .counter button {width:34px}
+    .counter output {min-width:2.7em;font-size:14px}
+    #swap {font-size:14px;padding:10px 9px}
+    .rule {display:block;padding:6px 12px 12px;font-size:12px}
+    .rule strong {display:block}
+    .below {margin-top:19px}
+    .row {gap:9px;padding:9px 4px}
+    .row b {font-size:15px}
+    footer {gap:4px}
+    nav {margin-top:12px;gap:2px 10px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+  }
+  @media(max-width:355px){
+    .input {flex-direction:column}
+    .counter button {width:28px}
+    .names {font-size:26px}
+    .heading {gap:5px}
+    .sign {display:none}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="heading"><span class="sign" aria-hidden="true">灯</span><h1>选技大乱斗</h1><p>v53 合招试配</p></div>
+    <button class="reset" id="reset">重置</button>
+  </header>
+  <section class="panel" aria-label="主修与副修搭配预览">
+    <div class="scene" id="scene">
+      <div class="art" aria-hidden="true"><img id="hero" alt=""><img id="effect" alt=""></div>
+      <div class="copy" aria-live="polite" aria-atomic="true">
+        <span id="status"></span>
+        <h2 class="names"><span id="first"></span><i>→</i><span id="second"></span></h2>
+        <p class="line"><b>主修触发</b><span id="trigger"></span></p>
+        <p class="line"><b>副修效果</b><span id="payoff"></span></p>
+      </div>
+    </div>
+    <div class="pickers">
+      <div class="pick">
+        <label class="input">主修<select id="primary"></select></label>
+        <div class="counter"><button data-delta="-1" data-side="0" aria-label="减少一种主修技能">−</button><output id="m"></output><button data-delta="1" data-side="0" aria-label="增加一种主修技能">＋</button></div>
+      </div>
+      <button id="swap" aria-label="对调主修和副修">⇄ 对调</button>
+      <div class="pick">
+        <label class="input">副修<select id="minor"></select></label>
+        <div class="counter"><button data-delta="-1" data-side="1" aria-label="减少一种副修技能">−</button><output id="s"></output><button data-delta="1" data-side="1" aria-label="增加一种副修技能">＋</button></div>
+      </div>
+    </div>
+    <div class="rule"><strong>主修 4 种 ＋ 副修 3 种，同名升星不计数</strong>第 7 轮起，每场擂台最多触发一次</div>
+  </section>
+  <nav aria-label="示例搭配"><span>试试对调</span>
+    <button data-pair="summon,burn">召唤与灼烧</button><button data-pair="basic,ult">普攻与大招</button><button data-pair="shield,heal">护盾与回复</button><button data-pair="freeze,crit">冰冻与暴击</button>
+    <button id="example">代入实测牌局</button>
+  </nav>
+  <p id="hand" hidden>第 7 轮模拟样本中，DS 有普攻 4 种、灼烧 5 种、护盾 5 种、回复 4 种。现在只展示这四系，可以调整数量。点重置恢复全流派。</p>
+  <section class="below">
+    <div class="cap"><h2 id="compare"></h2><span>点选下方效果即可换副修</span></div>
+    <div class="grid" id="choices"></div>
+  </section>
+  <footer><p>玩法草案，数值待测。这里只预览规则，不读取存档或模拟胜负。</p><p>角色仅作示意。实战每局开放 8 系。</p></footer>
+</main>
+<script src="../js/data.js"></script>
+<script>
+'use strict';
+// 这里的触发条件和数值都属于提案。只借用项目已有的流派名、颜色和图片。
+const proposal = {
+  basic: ['本体第 3 次普攻命中后', '下一次普攻命中时追加 60% 攻击力的伤害。', 'slash', 'deepseek'],
+  crit: ['本体首次普攻暴击后', '下一次命中的普攻必定暴击。', 'crit', 'grok'],
+  ult: ['本体首次施放大招后', '立刻获得 12 点充能，不受充能倍率影响。', 'charge', 'minimax'],
+  heal: ['本体有效治疗累计达到生命上限的 8% 后', '接下来 4 秒，每秒回复 1% 生命上限。', 'heal', 'kimi'],
+  shield: ['本体护盾首次被击破且存活时', '获得相当于生命上限 5% 的护盾。', 'shield', 'claude'],
+  poison: ['敌方英雄身上的中毒首次达到 3 层时', '使敌方英雄额外中毒 3 秒，每秒造成 18% 攻击力的穿盾伤害。', 'poison', 'grok'],
+  freeze: ['本体首次冻住敌方英雄时', '敌方英雄的下一次普攻推迟 0.35 秒，不延长冻结。', 'ice', 'chatgpt'],
+  burn: ['敌方英雄身上的灼烧首次达到 3 层时', '点燃敌方英雄 2 秒，每秒造成 30% 攻击伤害，可溅射灵蝶。', 'fire', 'deepseek'],
+  counter: ['本体第 3 次受到普攻伤害且存活时', '下次受到普攻伤害且存活时，向攻击者反击 75% 攻击力的伤害。', 'counter', 'claude'],
+  summon: ['己方灵蝶累计命中 3 次后', '召唤一只持续 4 秒的灵蝶。满员时给剩余时间最短的灵蝶续时 4 秒。', 'butterfly', 'qwen'],
+  dodge: ['本体首次成功闪避时', '下一次受到的直接攻击伤害降低 35%，不计作闪避。', 'dodge', 'gemini'],
+  econ: ['开战时至少有 10 金币并存活到第 4 秒', '每有 10 金币，下次普攻命中时追加 20% 攻击力的伤害，最多追加 60%。', 'coin', 'kimi']
+};
+const el = id => document.getElementById(id);
+const ids = Object.keys(proposal);
+const arch = id => window.DATA.ARCHS[id];
+const label = id => arch(id).name;
+const imageFor = id => {
+  const fx = proposal[id][2];
+  return '../assets/effects/' + fx + '/' + fx + '_3.webp';
+};
+const rows = new Map();
+let main, minor, counts, available;
+function pickPair(a, b, hand) {
+  main = a;
+  minor = b;
+  counts = hand || Object.fromEntries(ids.map(id => [id, 4]));
+  available = Object.keys(counts);
+  el('hand').hidden = !hand;
+  for (const sel of ['primary', 'minor']) {
+    el(sel).replaceChildren(...available.map(id => new Option(label(id), id)));
+  }
+  paint();
+}
+function paint() {
+  el('primary').value = main;
+  el('minor').value = minor;
+  for (const opt of el('minor').options) opt.disabled = opt.value === main;
+  const missing = [];
+  if (counts[main] < 4) missing.push('主修差 ' + (4-counts[main]) + ' 种');
+  if (counts[minor] < 3) missing.push('副修差 ' + (3-counts[minor]) + ' 种');
+  el('status').textContent = missing.length ? missing.join('，') : '已满足技能数量要求';
+  el('status').classList.toggle('off', !!missing.length);
+  el('scene').style.setProperty('--aura', arch(main).color + '77');
+  el('first').textContent = label(main);
+  el('second').textContent = label(minor);
+  el('trigger').textContent = proposal[main][0];
+  el('payoff').textContent = proposal[minor][1];
+  const hero = el('hand').hidden ? proposal[main][3] : 'deepseek';
+  el('hero').src = '../assets/frames/' + hero + '-left/attack_3.webp';
+  el('effect').src = imageFor(minor);
+  el('m').textContent = counts[main] + ' 种';
+  el('s').textContent = counts[minor] + ' 种';
+  document.querySelectorAll('[data-delta]').forEach(btn => {
+    const next = counts[[main, minor][btn.dataset.side]] + Number(btn.dataset.delta);
+    btn.disabled = next < 0 || next > 8;
+  });
+  el('compare').textContent = label(main) + '主修的 ' + (available.length - 1) + ' 种副修';
+  for (const [id, row] of rows) {
+    row.hidden = id === main || !available.includes(id);
+    row.setAttribute('aria-pressed', String(id === minor));
+    row.querySelector('strong').textContent = id === minor ? '已选' : '';
+  }
+}
+for (const id of ids) {
+  const row = document.createElement('button');
+  row.className = 'row';
+  row.style.setProperty('--tone', arch(id).color);
+  const icon = document.createElement('img');
+  icon.src = imageFor(id);
+  icon.alt = '';
+  const name = document.createElement('b');
+  name.textContent = label(id);
+  row.append(icon, name, document.createTextNode(proposal[id][1]), document.createElement('strong'));
+  row.addEventListener('click', () => {
+    minor = id;
+    paint();
+    if (el('scene').getBoundingClientRect().top < -20) {
+      el('primary').focus({preventScroll:true});
+      el('scene').scrollIntoView({block:'start'});
+    }
+  });
+  rows.set(id, row);
+  el('choices').append(row);
+}
+el('primary').onchange = e => {
+  if (e.target.value === minor) minor = main;
+  main = e.target.value;
+  paint();
+};
+el('minor').onchange = e => { minor = e.target.value; paint(); };
+el('swap').onclick = () => { [main, minor] = [minor, main]; paint(); };
+document.querySelectorAll('[data-delta]').forEach(btn => {
+  btn.onclick = () => { counts[[main, minor][btn.dataset.side]] += Number(btn.dataset.delta); paint(); };
+});
+document.querySelectorAll('[data-pair]').forEach(btn => {
+  btn.onclick = () => pickPair(...btn.dataset.pair.split(','));
+});
+el('reset').onclick = () => pickPair('summon', 'burn');
+el('example').onclick = () => pickPair('basic', 'burn', {basic:4, burn:5, shield:5, heal:4});
+pickPair('summon', 'burn');
+</script>
+</body>
+</html>

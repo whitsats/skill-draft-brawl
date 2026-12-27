@@ -1,5 +1,5 @@
-// 《选技大乱斗》v52 蒙特卡洛模拟入口（可重复运行、双时间点口径 + 机制诊断）
-// 用法: node tests/mc_v52.mjs [games=300] [outFile] [seedBase=20261225] [strategy=focus|balanced]
+// 《选技大乱斗》v53 蒙特卡洛模拟入口（可重复运行、双时间点口径 + 机制诊断）
+// 用法: node tests/mc_v52.mjs [games=300] [outFile] [seedBase=20261225] [strategy=focus|balanced|keep]
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
@@ -32,7 +32,7 @@ ctx.window = ctx;
 ctx.globalThis = ctx;
 ctx.localStorage = null;
 vm.createContext(ctx);
-for (const f of ['data.js', 'engine.js', 'game.js']) {
+for (const f of ['data.js', 'trials.js', 'engine.js', 'game.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, 'js', f), 'utf8'), ctx, { filename: f });
 }
 const D = ctx.DATA, E = ctx.ENGINE, G = ctx.GAME;
@@ -81,6 +81,8 @@ const stats = {
   playerExitRounds: [], tournamentEndRounds: [],
   earlyPlayerExits: 0,
   // 机制诊断：总伤/反伤占比/有效治疗
+  pairReady: 0, pairUsed: 0, wishes: 0, sawUrPhase: 0,
+  rewardTiers: Object.fromEntries(D.CONFIG.pveRounds.map(r=>[r,[0,0,0,0,0]])),
   diagTotalDmg: 0, diagThornsDmg: 0, diagHeal: 0,
   // 逐局简要记录（便于交叉分析）
   perGame: [],
@@ -128,7 +130,7 @@ function cardScore(P, c) {
       if (cc && cc.arch === c.arch && (owned[id] || 0) >= D.MAX_STAR) three++;
     }
     const next = sg.steps.find((st) => n < st.need);
-    if (next && n + 1 >= next.need) {
+    if (next && !old && n + 1 >= next.need) {
       if (next.need >= fullNeed && three < starNeed) s += 0.8 + three * 0.4;
       else s += 2.4;
     } else if (n > 0) s += 0.4;
@@ -155,11 +157,14 @@ function playerShop() {
     let bestA = null, bestN = 0;
     run.opened.forEach((a) => { if (a !== P.mainArch && (counts[a] || 0) > bestN) { bestN = counts[a]; bestA = a; } });
     if (bestA && bestN >= 3 && bestN > (counts[P.mainArch] || 0)) {
-      const r = G.switchMainArch(bestA);
-      if (r && r.ok) return;
+      G.switchMainArch(bestA);
     }
   }
   const reserve = playerReserve(P);
+  if(run.round>=10 && !P.wished && P.gold >= reserve+6) {
+    const target=[P.mainArch,P.secondArch].find(a=>G.wishCheck(a).ok);
+    if(target)G.wish(target);
+  }
   for (let d = 0; d < 6; d++) {
     if (run.drawOffer) break;
     const chk = G.canDraw();
@@ -175,7 +180,10 @@ function playerShop() {
     }
     G.pickOffer(best);
   }
-  if (typeof G.sellCard === 'function') {
+  const second=G.preferredSecond(P);
+  if(second)G.switchSecondArch(second);
+  // keep 沿用 focus 的选牌与存钱策略，保留跨系小技能，单独评估频繁卖牌的代价。
+  if (STRATEGY!=='keep' && typeof G.sellCard === 'function') {
     if (P.gold < 6 || (run.round >= 6 && Object.keys(P.cards).length > 9)) {
       const sellable = Object.keys(P.cards).filter((id) => {
         const c = D.CARD_BY_ID[id];
@@ -267,6 +275,7 @@ function notePairResult(res) {
   if (res.timedOut || res.endReason === 'timeout') stats.timeoutPvp++;
   const sides = res.byPlayer ? Object.values(res.byPlayer) : [res.left, res.right].filter(Boolean);
   for (const s of sides) {
+    if(s.combo) { stats.pairReady++; if (s.combo.at!=null) stats.pairUsed++; }
     stats.diagTotalDmg += s.damage || 0;
     stats.diagHeal += s.healing || 0;
     if (s.breakdown) stats.diagThornsDmg += s.breakdown.thorns || 0;
@@ -305,6 +314,7 @@ function playGame(gi) {
       const res = E.simulateBattle(setup);
       const r = run.round;
       stats.pve[r].n++;
+      stats.rewardTiers[r][res.trial.stage]++;
       if (res.playerWon) stats.pve[r].win++;
       G.finishPve(res);
       pickTreasure();
@@ -353,6 +363,9 @@ function playGame(gi) {
     }
   }
 
+  if(!run.tournamentFinished || run.ranking.length!==8) throw Error('unfinished '+gi);
+  if(run.players[0].wished)stats.wishes++;
+  if(run.playerExitRound>=10)stats.sawUrPhase++;
   stats.games++;
   const ranked = run.ranking || G.sortPlayers().map((p) => p.id);
   const P = run.players[0];
@@ -485,6 +498,8 @@ const out = {
     avgUpgrades: +(stats.aiMaxedArchs ? stats.aiUpgrades / stats.aiMaxedArchs : 0).toFixed(2),
   },
   pve: Object.fromEntries([3, 6, 9, 12].map((r) => [r, { win: pct(stats.pve[r].win, stats.pve[r].n), n: stats.pve[r].n }])),
+  trialTiers: stats.rewardTiers, comboSides: stats.pairReady, triggeredSides: stats.pairUsed,
+  playerWishes: stats.wishes, reachedR10: stats.sawUrPhase,
   avgPlayerRank: +avg(stats.playerRank).toFixed(2),
   avgPlayerGoldEnd: +avg(stats.playerGoldEnd).toFixed(1),
   avgPlayerExitRound: +avg(stats.playerExitRounds).toFixed(2),
@@ -497,7 +512,7 @@ if (outFile) {
   fs.writeFileSync(outFile, JSON.stringify({ ...out, perGame: stats.perGame }, null, 2));
 }
 
-console.log(`=== MC v52 | ${games} 局 | seed=${SEED_BASE} | strategy=${STRATEGY} ===`);
+console.log(`=== MC v53 | ${games} 局 | seed=${SEED_BASE} | strategy=${STRATEGY} ===`);
 console.log('英雄 (完赛口径):');
 for (const id of HERO_IDS) {
   const h = heroOut[id];

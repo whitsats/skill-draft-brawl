@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base href="../">
+<title>模型故障图鉴 · 选技大乱斗</title>
+<style>
+:root{color-scheme:dark;--night:#18182b;--ink:#fff3e2;--dim:#bdc3d6;--gold:#ffcd79;--edge:#49435e;--green:#8be2c5}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Microsoft YaHei",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 15% 5%,#30263e,transparent 53%),linear-gradient(125deg,#19182b,#0e1020);min-height:100svh}
+.wrap{width:min(1120px,96%);padding:16px 0 22px;margin:auto}
+header,section.top,.row,.controls,.hero,.spread,.caption,footer,.options{display:flex;align-items:center;gap:12px}
+header,.spread,.caption,footer{justify-content:space-between}
+button,select{color:inherit;background:#2a293f;border:1px solid var(--edge);border-radius:7px;cursor:pointer;font:inherit;font-weight:bold;font-size:14px;min-height:42px;touch-action:manipulation}
+button{padding:0 13px}
+button:disabled{opacity:.45;cursor:auto}
+button[aria-pressed=true],select{border-color:#9e7851;color:var(--gold);background:#3c3032}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #96dfff;outline-offset:2px}
+@media(hover:hover){button:hover:not(:disabled){border-color:var(--gold)}}
+header{padding:4px 0 14px}
+h1,h2,h3,p{margin:0}h1{font:900 25px/1.4 "STZhongsong","SimSun",serif;letter-spacing:1px}
+.brand{display:flex;align-items:center;gap:10px} .mark{display:inline-grid;place-items:center;background:var(--gold);color:#28192c;font:bold 22px "SimSun";width:34px;height:34px;border-radius:7px;box-shadow:0 3px #94623b}
+.brand small{color:var(--dim);font-size:13px}
+a{color:var(--gold);text-decoration:none;font-weight:bold}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+nav button{display:flex;align-items:center;gap:12px;padding:7px 12px;text-align:left;font-size:16px;border-radius:10px;background:linear-gradient(125deg,#303044,#222338)}
+nav button[aria-pressed=true]{color:var(--gold);border-color:#ecb366;background:linear-gradient(116deg,#513531,#312739);box-shadow:inset 0 -3px #eeae58}
+nav b{font:italic bold 26px Georgia;color:#c6bfd3;display:block}
+nav button[aria-pressed=true] b{color:var(--gold)}
+nav small{font-size:12px;display:block;font-weight:normal;color:var(--dim)}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px}
+.field,aside,.catalog{background:#201f33;border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+.spread{padding:10px 12px;flex-wrap:wrap;gap:6px}
+select{padding:0 10px}
+.row{gap:6px}
+#arena{width:100%;display:block;aspect-ratio:430/340}
+.arena-wrap{position:relative}
+.options{position:absolute;left:13px;top:13px;gap:6px}
+.options select{min-height:38px;background:#241e31ed;font-size:13px;color:#ffda98}
+.options button{background:#141321cf;font-size:13px;padding:0 10px;min-height:38px}
+.options button[aria-pressed=true]{background:#493338e8;border-color:#da9f58}
+#clock{position:absolute;right:14px;top:20px;font:bold 15px/19px Consolas,monospace;color:var(--gold)}
+#status{padding:8px 15px;border-bottom:1px solid #454057;background:#191a2b;min-height:42px;display:flex;align-items:center;color:#ffdfab;font-size:14px}
+.controls{padding:11px 13px;gap:8px}.controls button{flex:1}
+#play{flex:2;background:linear-gradient(#ffda8c,#efae4f);color:#392016;border-color:#ffc966;box-shadow:0 2px #8d572f}
+#loot{border-top:1px solid var(--edge);padding:10px 13px 12px;background:#1b1c30}
+#loot header{padding:0 0 7px;font-size:14px;color:var(--gold);gap:3px}
+#vitals{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+#tiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#enemyTrack{background:#454459;height:5px;position:relative;margin:1px 0 10px}
+#enemyTrack i{background:#ef9172;display:block;height:5px}
+#enemyTrack span{position:absolute;top:-2px;width:2px;background:#ffe4ae;height:9px}
+#trialRatio{width:100%;margin:10px 0;accent-color:#ffd179}
+#whatIf{margin-top:8px;border-top:1px solid var(--edge);padding-top:6px;display:block;color:var(--gold)}
+#loot details p{margin-top:3px}
+#miss{background:#323043;color:var(--gold);font-size:12px;min-height:33px;margin-top:8px}
+#tiers b{white-space:nowrap}
+@media(max-width:380px){#tiers>div b{font-size:11px}}
+#tiers>div{border:1px solid #4a4762;color:#bfc0d6;background:#24243a;border-radius:7px;line-height:1.6;padding:5px 0;font-size:13px;text-align:center}
+#tiers b{display:block;color:#efebfc}
+#tiers [aria-current=step]{color:#ffdd9b;border-color:#e8aa56;background:#443334;box-shadow:inset 0 -2px #de974f}
+#tiers [aria-current=step] b{color:#ffd682}
+#tiers .past{background:#1a3338;border-color:#395b61;color:#89e6ce}
+#grant{color:#ffe2ac;font-size:14px;margin-top:8px;line-height:1.6}
+#loot details{font-size:13px;color:var(--dim);line-height:1.65;margin-top:6px}
+#loot summary{color:var(--green);cursor:pointer}
+#loot p:empty{display:none}
+@media(max-width:500px){#loot{padding:9px 8px}#tiers{gap:3px}#tiers>div{font-size:12px}#loot details,#grant{font-size:12px}}
+@media(max-width:355px){#tiers>div{font-size:11px}#loot header{font-size:12px}#vitals{font-size:11px}}
+#report{background:#19192d;padding:12px 15px 14px;border-top:1px solid var(--edge)}
+#verdict{font-size:14px;line-height:1.7;color:var(--gold);font-weight:bold}
+#report small{display:block;font-size:12px;color:var(--dim);margin:3px 0 5px}
+#recap>div{display:grid;grid-template-columns:1fr auto;gap:3px;color:#f0edf9;font-size:13px;margin-top:7px}
+#recap b{font-weight:normal;color:#f7cd92;font-variant-numeric:tabular-nums}
+#recap i{grid-column:1/-1;height:4px;background:linear-gradient(to right,#ffbd65 var(--part),#9483e1 var(--part) var(--total),#3e3857 var(--total))}
+aside{display:flex;flex-direction:column;padding:0 19px 17px}
+.visual{display:flex;min-height:182px;margin:0 -19px 14px;position:relative;justify-content:center;align-items:center;flex:1;background:radial-gradient(ellipse at 50% 60%,#55426091,transparent 74%),linear-gradient(#3d374c55 1px,transparent 1px),linear-gradient(90deg,#3d374c55 1px,transparent 1px),#181a2b;background-size:auto,18px 18px,18px 18px,auto;border-bottom:1px solid var(--edge)}
+#portrait{width:100%;height:100%;position:absolute;inset:0;display:grid;place-items:center}
+#portrait canvas{height:min(88%,265px);max-width:95%;aspect-ratio:1;object-fit:contain;position:absolute}
+#tag{font-weight:bold;position:absolute;left:14px;top:14px;color:var(--green);font-size:12px;letter-spacing:2px}
+.caption{gap:8px}
+h2{font:900 26px/1.4 "STZhongsong","SimSun",serif}
+#type{font-size:13px;font-weight:bold;padding:3px 8px;border-radius:4px;background:#59343e;color:#ffd6ac;white-space:nowrap}
+#taunt{margin:10px 0 14px;padding:8px 10px;border-left:3px solid #ffbc6c;background:#332c3e;color:#ffdcab}
+aside h3{color:var(--green);font-size:13px}aside p{line-height:1.65;font-size:14px}
+aside p+h3{margin-top:10px}
+.catalog{margin-top:14px;padding:12px}
+#roster{display:grid;grid-template-columns:repeat(13,1fr);gap:6px}
+#roster button{padding:5px 0;font-size:12px;font-weight:normal;background:#161928;border-color:#35364c;border-radius:6px}
+#roster button[aria-pressed=true]{background:#42303a;border:1px solid var(--gold)}
+#roster canvas{display:block;width:85%;margin:auto;aspect-ratio:1}
+#roster span{display:block;margin-top:3px}
+footer{font-size:13px;color:var(--dim);padding:12px 3px}
+[hidden]{display:none!important}
+@media(max-width:915px){
+main{grid-template-columns:1.4fr 1fr}nav button{font-size:14px}
+nav button b{font-size:21px}
+.visual{min-height:141px}aside{padding:0 13px 14px}.caption h2{font-size:21px}
+#roster{grid-template-columns:repeat(7,1fr)}
+#roster canvas{max-width:65px}
+.wrap{width:97%}button{padding:0 9px}
+}
+@media(max-width:710px){
+.wrap{width:min(100%,540px);padding:7px 8px 15px}main{display:flex;flex-direction:column;gap:10px}
+.brand small,nav small{display:none}h1{font-size:20px}header{padding:4px 4px 12px;font-size:13px}
+.mark{width:28px;height:28px;font-size:19px}
+nav{gap:4px;margin-bottom:9px}nav button{font-size:13px;display:block;text-align:center;padding:4px 1px;min-height:53px}
+nav b{font-size:17px!important;line-height:1.2}button,select{padding:0 8px;font-size:13px;min-height:39px}
+.spread{padding:7px;gap:5px}.options{left:8px;top:8px}.options button,.options select{font-size:12px;min-height:34px;padding:0 8px}#clock{top:15px;font-size:13px}
+#status{font-size:13px;min-height:38px;padding:6px 8px}.controls{padding:8px;gap:6px}
+aside{display:grid;grid-template-columns:1fr 1.65fr;gap:4px 11px;padding:11px 12px 13px}
+.visual{grid-column:1;grid-row:1/3;margin:0;min-height:100px;border:1px solid #3a3b50;border-radius:6px}
+#tag{display:none}.caption{display:block}#type{font-size:11px}#taunt{margin:0;font-size:13px;padding:5px 6px}
+aside h3,aside p{grid-column:1/-1}
+aside p{font-size:13px}aside p+h3{margin-top:4px}
+aside h3{margin-top:5px}.catalog{margin-top:10px;padding:6px}#roster{grid-template-columns:repeat(5,1fr);gap:4px}#roster button{font-size:11px}
+footer{font-size:11px}
+}
+@media(max-width:380px){.row{gap:3px}.spread button,select{font-size:12px;padding:0 6px}.caption h2{font-size:19px}nav button{font-size:12px}}
+</style>
+</head>
+<body><div class="wrap">
+<header><div class="brand"><span class="mark">灯</span><h1>模型故障图鉴</h1><small>选技大乱斗 · 试炼场</small></div><a href="index.html">正式乱斗 ↗</a></header>
+<nav aria-label="选择试炼">
+<button data-round="3"><b>03</b><span>报错三兄弟<small>断链 · 限流 · 幻觉</small></span></button>
+<button data-round="6"><b>06</b><span>输出截断<small>随从越多，裁切越多</small></span></button>
+<button data-round="9"><b>09</b><span>复读循环<small>半血加快反击</small></span></button>
+<button data-round="12"><b>12</b><span>额度耗尽<small>打断两次结算</small></span></button>
+</nav>
+<main>
+<section class="field">
+ <div class="spread">
+  <div class="row"><button id="pack">原版阵容</button><button id="bosses">首领试战</button></div>
+  <select id="hero" aria-label="选取模拟玩家的战前构筑"></select>
+ </div>
+ <div class="arena-wrap">
+  <canvas id="arena" width="860" height="680" aria-label="试炼战场，点选怪物查看招式"></canvas>
+  <div class="options"><button id="swap">对照旧图</button><button id="fresh">微像素新图</button><select hidden id="guest" aria-label="选择随从并重置战斗"></select></div>
+  <span id="clock"></span>
+ </div>
+ <div id="status"></div>
+ <div class="controls"><button id="play">试打一场</button><button id="speed">1×</button><button id="reset">重置</button><button id="skip">看结果</button></div>
+ <div id="loot" hidden>
+  <header><b id="lootTitle">怪物掉落</b><span id="vitals"></span></header>
+  <div id="enemyTrack"><i></i><span style="left:10%"></span><span style="left:35%"></span><span style="left:70%"></span></div>
+  <div id="tiers"></div>
+  <p id="grant"></p>
+  <details><summary>血量奖励怎么算</summary>
+   <p>所有怪物的剩余生命相加，除以它们的开场总生命。首领和随从一起算，倒下的怪物剩余生命为 0。护盾和我方血量都不计入。</p>
+   <p>只按结束时的档位领一次。未通关也有奖励，怪物回血会改变档位。</p>
+   <p id="boxRule"></p>
+   <label id="whatIf" for="trialRatio">试算怪物剩余血量</label>
+   <input type="range" id="trialRatio" min="0" max="100" value="35" step="1">
+   <output id="exampleGrant" for="trialRatio"></output>
+   <p>拖动试算只看基础奖励，不影响战斗。</p>
+  </details>
+  <button id="miss" hidden>载入未清场战例</button>
+ </div>
+ <div id="report" hidden>
+  <p id="verdict" role="status"></p>
+  <small>敌方伤害排行 · 橙色为特殊伤害，合计包含护盾吸收</small>
+  <div id="recap"></div>
+ </div>
+</section>
+<aside><div class="visual"><span id="tag"></span><div id="portrait"></div></div>
+ <div class="caption"><h2 id="name"></h2><span id="type"></span></div>
+ <p id="taunt"></p>
+ <h3>出招方式</h3><p id="desc"></p>
+ <h3>备战建议</h3><p id="tip"></p>
+</aside></main>
+<section class="catalog" aria-label="点击图鉴切换出场角色"><div id="roster"></div></section>
+<footer><span>v52 构筑对照 · 评审强度 · 不写存档</span><a href="docs/主副修搭配预览-v53.html">试配合招 ↗</a></footer>
+</div>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/pixel-art.js"></script>
+<script src="js/trials.js"></script>
+<script src="docs/review-v52/cases.js"></script>
+<script src="js/trial-art.js"></script>
+<script src="docs/ai-trials-v53/preview.js"></script>
+</body></html>
