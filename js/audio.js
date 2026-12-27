@@ -26,7 +26,9 @@
   }
 
   let ac = null, fx = null, samples = null;
-  let unlocked = false, hidden = document.hidden;
+  let unlocked = false, hidden = document.hidden, opening = false;
+  // 片头自带完整混音。保留玩家的音量和场景，结束后从暂停处继续。
+  const silent = () => hidden || opening || muted();
   const playing = new Set();
   function initEffects() {
     const AC = G.AudioContext || G.webkitAudioContext;
@@ -121,7 +123,7 @@
   async function mixMusic() {
     const id = ++request;
     const level = volume('musicVolume') / 100;
-    if (!unlocked || hidden || muted() || !level) {
+    if (!unlocked || silent() || !level) {
       cancelAnimationFrame(fade);
       for (const track of Object.values(tracks)) {
         setLevel(track, 0);
@@ -153,15 +155,19 @@
     if (retry) mixMusic();
   }
   function sync() {
-    const silent = hidden || muted();
-    if (silent || !volume('sfxVolume')) {
+    const quiet = silent();
+    if (quiet || !volume('sfxVolume')) {
       for (const source of playing) source.stop();
       playing.clear();
     }
-    if (fx) fx.gain.value = silent ? 0 : volume('sfxVolume') / 100;
+    if (fx) fx.gain.value = quiet ? 0 : volume('sfxVolume') / 100;
     if (hidden && ac?.state === 'running') ac.suspend().catch(() => {});
-    if (!silent && unlocked && ac && ac.state !== 'running') ac.resume().catch(() => {});
+    if (!quiet && unlocked && ac && ac.state !== 'running') ac.resume().catch(() => {});
     mixMusic();
+  }
+  function setOpening(active) {
+    opening = active;
+    sync();
   }
   function update(changes) {
     Object.assign(meta(), changes);
@@ -233,7 +239,7 @@
     });
   }
   function play(name) {
-    if (!fx || hidden || muted() || !volume('sfxVolume')) return;
+    if (!fx || silent() || !volume('sfxVolume')) return;
     try {
       switch (name) {
         case 'click': tone(720, .085, 'triangle', .14, 0, 420); break;
@@ -290,6 +296,6 @@
       }
     } catch (_) { /* 音效失败不影响游戏 */ }
   }
-  G.SFX = { unlock, play, setScene, titles, chooseTrack, toggle, muted, volume, setVolume,
+  G.SFX = { unlock, play, setScene, setOpening, titles, chooseTrack, toggle, muted, volume, setVolume,
     get scene() { return scene; } };
 })(window);

@@ -64,6 +64,15 @@ try {
     await until(()=>js('location.href==='+JSON.stringify(url)+' && document.readyState==="complete"'),page);
   };
   const click=selector=>js('(()=>{const x=document.querySelector('+JSON.stringify(selector)+');if(!x||x.disabled||!x.getClientRects().length)throw Error("Unavailable: "+'+JSON.stringify(selector)+');x.click()})()');
+  const tap=async selector=>{
+    const point=await js(`(()=>{
+      const b=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+      return {x:b.left+b.width/2,y:b.top+b.height/2};
+    })()`);
+    for(const type of ['mousePressed','mouseReleased']){
+      await cdp('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+    }
+  };
   const act=id=>click('[data-action="'+id+'"]');
   const op=id=>click('[data-op="'+id+'"]');
   const change=(selector,index)=>js('(()=>{const x=document.querySelector('+JSON.stringify(selector)+');x.selectedIndex='+index+';x.dispatchEvent(new Event("change",{bubbles:true}))})()');
@@ -91,22 +100,30 @@ try {
 
   await vp(320,568);
   await go('index.html');
+  assert.ok(await js('document.querySelector("#opening").open'));
+  await layout('opening320');
+  if(await js('document.querySelector("#opening video").paused'))await tap('#opening-play');
+  const playingFilm=()=>js('!document.querySelector("#opening video").paused && document.querySelector("#opening video").currentTime>.1');
+  await until(playingFilm,'开场未播放');
+  assert.deepEqual(await js('((v)=>[v.videoWidth,v.videoHeight,v.duration,v.muted])(document.querySelector("#opening video"))'),[1280,720,88,false]);
+  await tap('#opening-play');
+  assert.ok(await js('document.querySelector("#opening video").paused'));
+  await tap('#opening-skip');
+  const filmClosed=()=>js('!document.querySelector("#opening").open && !document.querySelector("#opening video").hasAttribute("src")');
+  assert.ok(await filmClosed());
+  await waitFor('menu');
+  await go('index.html');
+  assert.ok(await filmClosed(),'已跳过开场，刷新应直接选角且不下载视频');
   await layout('home320');
   // 用真实点击解除自动播放限制，验证 file:// 下的 MP3 和 Web Audio 采样都能播放。
   await js(`(()=>{
     window.musicPlayers=new Set();
     window.sampleCount=0;
     const play=HTMLMediaElement.prototype.play, start=AudioBufferSourceNode.prototype.start;
-    HTMLMediaElement.prototype.play=function(){musicPlayers.add(this);return play.call(this)};
+    HTMLMediaElement.prototype.play=function(){if(this instanceof HTMLAudioElement)musicPlayers.add(this);return play.call(this)};
     AudioBufferSourceNode.prototype.start=function(...args){sampleCount++;return start.apply(this,args)};
   })()`);
-  const point=await js(`(()=>{
-    const b=document.querySelector('[data-action="sound-settings"]').getBoundingClientRect();
-    return {x:b.left+b.width/2,y:b.top+b.height/2};
-  })()`);
-  for(const type of ['mousePressed','mouseReleased']){
-    await cdp('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
-  }
+  await tap('[data-action="sound-settings"]');
   await until(()=>js('[...musicPlayers].some(p=>!p.paused && p.currentTime>.15 && p.volume>0)'),'首次点击没有音乐');
   await layout('sound320');
   assert.equal(await js('document.querySelector("#music-track").options.length'),9);
@@ -144,6 +161,17 @@ try {
   await change('#music-track',0);
   await click('#sound-settings .primary');
   console.log('PASS · 首次解锁、八首配乐、切歌、拟音和静音');
+  await until(()=>js('[...musicPlayers].some(p=>!p.paused && p.volume>0)'),'未恢复选角配乐');
+  await tap('[data-action="play-opening"]');
+  await until(playingFilm,'重播开场失败');
+  assert.ok(await js('[...musicPlayers].every(p=>p.paused)'),'开场与背景音乐叠播');
+  await tap('#opening-sound');
+  assert.ok(await js('SFX.muted() && document.querySelector("#opening video").muted'));
+  await tap('#opening-sound');
+  await js('document.querySelector("#opening video").currentTime=87.65');
+  await until(filmClosed,'片尾未自动回到选角');
+  await until(()=>js('[...musicPlayers].filter(p=>!p.paused && p.volume>0).length===1'),'片尾未恢复选角配乐');
+  console.log('PASS · 开场播放、暂停、跳过、跳过后刷新、重播、声音互斥与片尾回到选角');
   await act('open-rules');
   for(const id of ['skills','build','trials']){
     await click('[data-op=tab][data-id="'+id+'"]');
@@ -173,7 +201,7 @@ try {
     for(const a of answers){await click('[data-pick="'+a+'"]');await click('#action')}
   }
   assert.ok(await js('states.every(s=>s.done)'));
-  await go('index.html');await act('continue-run');
+  await go('index.html');assert.ok(await filmClosed());await act('continue-run');
   assert.equal(await js('JSON.stringify(GAME.run)'),pending);
   await layout('offer320');
   await act('pick-offer');await delay(280);

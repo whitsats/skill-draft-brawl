@@ -8,7 +8,7 @@
   <title>选技大乱斗</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e3a83e'/%3E%3Ctext x='32' y='45' font-size='36' font-weight='900' text-anchor='middle' fill='%232c211f' font-family='Microsoft YaHei,sans-serif'%3E%E7%81%AF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css?v=56">
-  <link rel="stylesheet" href="styles-v53.css?v=58">
+  <link rel="stylesheet" href="styles-v53.css?v=60">
 </head>
 <body>
   <div class="desk-deco" aria-hidden="true"></div>
@@ -18,6 +18,25 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <div id="modal-root"></div>
   </div>
+  <dialog id="opening" aria-label="开场动画《放榜日》">
+    <video playsinline preload="none" disablepictureinpicture aria-label="选技大乱斗 · 放榜日，含中文字幕"></video>
+    <div class="opening-caption">
+      <h2>放榜日</h2>
+      <button id="opening-play" type="button" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3 21 12 6 21Z"/><path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+        <span>播放开场</span>
+      </button>
+      <small>01:28　·　建议横屏观看</small>
+    </div>
+    <button id="opening-sound" type="button" aria-label="静音">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="waves" d="M16 8q3.5 4 0 8M19 5q6 7 0 14"/><path class="cross" d="m16 9 6 6m-6 0 6-6"/></svg>
+    </button>
+    <button id="opening-skip" type="button" title="跳过开场（Esc）">跳过
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg>
+    </button>
+    <div class="opening-wait" role="status" hidden>加载中…</div>
+  </dialog>
   <dialog id="sound-settings" aria-labelledby="sound-title">
     <form method="dialog">
       <h2 id="sound-title">声音设置 <span id="sound-state"></span></h2>
@@ -40,9 +59,9 @@
   <script src="js/pixel-art.js?v=56"></script>
   <script src="js/game.js?v=58"></script>
   <script src="assets/audio/foley.js?v=55"></script>
-  <script src="js/audio.js?v=57"></script>
+  <script src="js/audio.js?v=60"></script>
   <script src="js/battle-view.js?v=56"></script>
   <script src="js/guide.js?v=58"></script>
-  <script src="js/ui.js?v=58"></script>
+  <script src="js/ui.js?v=60"></script>
 </body>
 </html>

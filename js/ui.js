@@ -207,6 +207,79 @@
     if (e.target.dataset.volume === 'sfxVolume') SFX.play('select');
   };
 
+  /* ---------------- 开场动画 · 放榜日 ---------------- */
+  const opening = document.getElementById('opening');
+  const film = opening.querySelector('video');
+  const filmPlay = opening.querySelector('#opening-play');
+  const filmSound = opening.querySelector('#opening-sound');
+  const filmWait = opening.querySelector('.opening-wait');
+  function syncFilmSound() {
+    film.muted = SFX.muted();
+    film.volume = Math.max(SFX.volume('musicVolume'), SFX.volume('sfxVolume')) / 100;
+    filmSound.classList.toggle('off', film.muted);
+    filmSound.title = film.muted ? '开启声音' : '全部静音';
+    filmSound.setAttribute('aria-label', filmSound.title);
+  }
+  function syncFilmControls() {
+    const playing = !film.paused;
+    opening.classList.toggle('started', playing || film.currentTime > 0);
+    opening.classList.toggle('running', playing);
+    filmPlay.title = playing ? '暂停' : film.currentTime ? '继续播放' : '播放开场';
+    filmPlay.setAttribute('aria-label', filmPlay.title);
+    filmPlay.querySelector('span').textContent = filmPlay.title;
+    filmWait.hidden = true;
+  }
+  function warnLegacyRun() {
+    if (GAME.legacyRun) toast('此存档版本较早，无法续局。开始新局后会保存新的进度。');
+  }
+  function finishOpening(failed = false) {
+    if (!opening.open) return;
+    film.pause();
+    film.removeAttribute('src');
+    film.load(); // 跳过时立即停止下载，重播从头开始。
+    opening.close();
+    SFX.setOpening(false);
+    if (failed) {
+      toast('开场动画暂时无法播放，可在选角页重试。');
+      return;
+    }
+    if (!GAME.meta.openingSeen) {
+      GAME.meta.openingSeen = true;
+      GAME.saveMeta();
+      warnLegacyRun();
+    }
+  }
+  async function playOpening() {
+    try {
+      await film.play();
+    } catch (err) {
+      // 保留片头第一句配音。需要手势的浏览器停在封面等玩家点击。
+      if (err.name === 'NotAllowedError') syncFilmControls();
+      else if (err.name !== 'AbortError') finishOpening(true);
+    }
+  }
+  function showOpening() {
+    if (opening.open) return;
+    SFX.setOpening(true);
+    film.poster = 'assets/video/fangbangri.webp';
+    film.src = 'assets/video/fangbangri.mp4';
+    syncFilmSound();
+    syncFilmControls();
+    opening.showModal();
+    if (!document.hidden) playOpening();
+  }
+  film.onplay = film.onpause = film.onplaying = syncFilmControls;
+  film.onwaiting = () => { filmWait.hidden = film.paused; };
+  film.onended = () => finishOpening();
+  film.onerror = () => finishOpening(true);
+  film.onclick = filmPlay.onclick = () => film.paused ? playOpening() : film.pause();
+  filmSound.onclick = () => { toggleSound(); syncFilmSound(); };
+  opening.querySelector('#opening-skip').onclick = () => finishOpening();
+  opening.oncancel = e => { e.preventDefault(); finishOpening(); };
+  document.addEventListener('visibilitychange', () => {
+    if (opening.open && document.hidden) film.pause();
+  });
+
   /* ---------------- 顶栏 ---------------- */
   function topbarHtml() {
     const run = GAME.run;
@@ -250,7 +323,8 @@
         '<h1>'+esc(hero.name)+'</h1><p>“'+esc(hero.quote)+'”</p></div></div>'+
       '<div class="lobby53"><button data-action="hero-detail" class="talent53"><span><small>天赋</small>'+esc(hero.talent.name)+'</span><span><small>大招</small>'+esc(hero.ult.name)+'</span><b>详情 ›</b></button>'+
       '<div class="picks53">'+roster+'</div>'+
-      '<nav class="links53"><a href="practice.html">新手演练</a><button data-action="open-guide" data-tab="skills">技能图鉴</button><button data-action="open-guide" data-tab="trials">首领攻略</button></nav>'+
+      '<nav class="links53"><a href="practice.html">新手演练</a><button data-action="open-guide" data-tab="skills">技能图鉴</button><button data-action="open-guide" data-tab="trials">首领攻略</button>'+
+      '<button data-action="play-opening" aria-haspopup="dialog" title="重播《放榜日》">开场动画</button></nav>'+
       (resume?'<div class="resume53"><button class="launch53" data-action="continue-run">继续 · '+esc(heroOf(run.players[0]).name)+'　<small>第 '+run.round+' 轮 / '+C.maxRounds+'</small></button><button class="new53" data-action="start-run">新开一局</button></div>':
         '<button class="launch53" data-action="start-run">开始乱斗　<small>选取本局流派 →</small></button>')+
       '<div class="save53">'+(GAME.storageBroken?'本机存储不可用，刷新会丢失进度':resume?phaseLabel(run.phase)+' · 进度已保存在本机':'每局开放 8 系　✦　最多 16 轮　✦　自动存档')+'</div></div></div>';
@@ -1606,6 +1680,7 @@
     const run = GAME.run;
 
     switch (action) {
+      case 'play-opening': showOpening(); break;
       case 'select-hero': {
         if (selectedHero === el.dataset.hero) { SFX.play('click'); openHeroModal(selectedHero); break; }
         selectedHero = el.dataset.hero;
@@ -1877,5 +1952,6 @@
   /* ---------------- 启动 ---------------- */
   selectedHero = (GAME.meta && GAME.meta.lastHero) || 'chatgpt';
   render();
-  if (GAME.legacyRun) toast('此存档版本较早，无法续局。开始新局后会保存新的进度。');
+  if (!GAME.meta.openingSeen) showOpening();
+  else warnLegacyRun();
 })(window);
