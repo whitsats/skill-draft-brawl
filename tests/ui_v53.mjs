@@ -415,6 +415,33 @@ try {
       await act('battle-skip');
     }
     await waitFor('summary');
+    if(i===13){
+      // 这局败给原阵容，换一张卡可以翻盘。两场回放都不能影响正式存档。
+      const official=await js('JSON.stringify(GAME.run)');
+      await vp(390,844);
+      assert.match(await js('document.querySelector(".timeout-rule").textContent'),/45 秒超时/);
+      await layout('timeout');
+      await click('[data-action=summary-tab][data-tab=spar]');
+      const index=await js('Array.from(document.querySelector("#swap-out").options).findIndex(o=>o.value==="z1")');
+      assert.ok(index>=0);
+      await change('#swap-out',index);
+      await click('[data-action=spar-pick][data-id=a2]');
+      assert.match(await js('document.querySelector(".spar-head").textContent'),/翻盘成功/);
+      assert.match(await js('document.querySelector(".spar-compare").textContent'),/超时分.*我的合招/);
+      await layout('spar');
+      await vp(320,568);await layout('spar320');
+      for (const kind of ['swap','original']){
+        await click('[data-action=watch-spar][data-kind='+kind+']');
+        await act('battle-pause');
+        assert.equal(await js('BATTLE_VIEW.active.paused'),true);
+        await click('[data-action=battle-speed][data-speed="4"]');
+        await act('battle-skip');
+        assert.ok(await js('!!document.querySelector(".spar-tab.active") && !BATTLE_VIEW.active'));
+        assert.equal(await js('JSON.stringify(GAME.run)===localStorage.getItem("xjdl_run_v1")'),true);
+        assert.equal(await js('JSON.stringify(GAME.run)'),official);
+      }
+      await vp(500,800);
+    }
     if(i<16)await act('advance-round');
     else await act('go-result');
   }
@@ -546,6 +573,58 @@ try {
   assert.ok(await js('ENGINE.overflowFor(GAME.run.players[0],GAME.run.players[0].mainArch).maxed && GAME.run.pool.n4===1'));
   assert.deepEqual(errors,[]);
   console.log('PASS · 7/8 缺牌、摊位跳转、星灯取消、三选二、勾选续档和普通抽取');
+  // 另开局，检查连抽开关、刷新续牌与两轮开场指令。
+  await vp(390,844);
+  await js('GAME.clearRun();GAME.meta.lastHero="chatgpt";GAME.saveMeta()');
+  await go('index.html');
+  await js('ENGINE.randSeed=()=>20261225;true');
+  await act('start-run');await act('draft-pick');await waitFor('draftDone');
+  await act('finish-draft');await waitFor('shop');
+  await layout('market');
+  assert.match(await js('document.querySelector(".draw-spend").textContent'),/利息 \+1 → \+0/);
+  await act('draw');await act('chain-draw');await delay(700);
+  await layout('offer');
+  await act('pick-offer');await delay(900);
+  assert.ok(await js('GAME.run.drawsUsed===2 && GAME.run.players[0].gold===6 && !!document.querySelector(".chain-receipt")'));
+  const chained=await js('JSON.stringify(GAME.run)');
+  await vp(320,568);await layout('chained320');
+  await reload();await waitFor('shop');
+  assert.equal(await js('JSON.stringify(GAME.run)'),chained);
+  assert.equal(await js('document.querySelector(".chain-draw").ariaChecked'),'false');
+  await act('chain-draw');
+  for(let j=0;j<2;j++){await act('pick-offer');await delay(400)}
+  assert.match(await js('document.querySelector(".chain-draw.stopped").textContent'),/最后一抽/);
+  await act('pick-offer');await delay(400);
+  assert.ok(await js('GAME.run.drawsUsed===4 && !GAME.run.drawOffer && GAME.run.players[0].gold===2'));
+  for(const round of [9,12]){
+    await vp(390,844);
+    await js('GAME.run.round='+(round-1)+';GAME.saveRun();true');
+    await act('enter-pairing');await act('start-pvp');await act('battle-skip');await waitFor('summary');
+    await click('[data-action=order][data-focus="1"]');await layout('order'+round);
+    await vp(320,568);await layout('order-small'+round);
+    await reload();await waitFor('summary');
+    assert.equal(await js('GAME.run.focusRound'),round);
+    await act('advance-round');await waitFor('pve');
+    await act('battle-pause');
+    assert.match(await js('document.querySelector("#focus-timer").textContent'),/集火/);
+    // 开场转身、大招慢镜和战斗计时不同步，按引擎时间检查指令到期。
+    await js('BATTLE_VIEW.advance(2.5)');
+    await layout('focus'+round);
+    const time=await js(`(()=>{
+      const view=BATTLE_VIEW,b=view.active.battle;
+      for(let step=0;step<30 && !b.finished && b.time<4;step++)view.advance(.5);
+      return {t:b.time,finished:b.finished};
+    })()`);
+    assert.ok(time.t>=4 || time.finished);
+    assert.equal(await js('document.querySelector("#focus-timer").textContent'),'首领战');
+    await act('battle-skip');
+    assert.equal(await js('GAME.run.lastPve.score.focusSeconds'),4);
+    await click('.reward53');await layout('receipt-focus'+round);await op('close');
+    if(await screen()==='treasure')await act('pick-treasure');
+    await waitFor('shop');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS · 连抽保护、刷新续牌、试演翻盘、回看原局、两轮首领指令与奖励记录');
 }finally{
   try{if(cdp)await cdp('Browser.close')}catch{}
   ws?.close();

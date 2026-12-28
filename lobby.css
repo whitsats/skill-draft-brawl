@@ -1,0 +1,58 @@
+/* Poster and lobby only. Preserve the film's native aspect ratio and subtitles. */
+#opening:not(.started)::before {
+  opacity:.52;
+  filter:blur(31px) saturate(1.25);
+}
+#opening:not(.started)::after {
+  inset:0;
+  background:linear-gradient(0deg,#130e2aed 0%,#25152d54 26%,transparent 52%),
+    radial-gradient(ellipse at center,transparent 50%,#120b2c66);
+}
+#opening #opening-skip,#opening #opening-sound {
+  backdrop-filter:blur(12px);
+  color:#fff5dd;
+  border-color:#ffdeac96;
+}
+#opening:not(.started) .opening-caption h2 {
+  font-size:clamp(30px,6vh,54px);
+  letter-spacing:.19em;
+  color:#fff3cb;
+}
+#opening:not(.started) .opening-caption h2::before,
+#opening:not(.started) .opening-caption h2::after {
+  width:2.3em;
+  box-shadow:0 0 12px #f3b16995;
+}
+#opening:not(.started) #opening-play {
+  width:202px;
+  border-color:#fff3bb;
+  background:linear-gradient(#fff3bd,#ffb85e);
+  box-shadow:inset 0 0 0 3px #fff1c755,0 3px 0 #b06430,0 0 34px #ffb74056;
+}
+#opening:not(.started) #opening-play:focus:not(:focus-visible) { outline:none; }
+@media (max-aspect-ratio: 1/1) {
+  #opening:not(.started)::after {
+    background:linear-gradient(#1b0e30a1,transparent 32%,transparent 63%,#140e29d6);
+    box-shadow:inset 0 0 90px #1f103a5c;
+  }
+  #opening:not(.started) .opening-caption h2 { font-size:clamp(32px,10vw,52px); }
+  #opening:not(.started) video {
+    top:50%; height:auto; aspect-ratio:16/9; transform:translateY(-50%);
+    box-shadow:0 0 0 1px #f4ce8e88,0 10px 50px #211334a6;
+  }
+}
+@media (min-width: 700px) {
+  body:has(#screen[data-phase="menu"]) .desk-deco {
+    inset:-30px;
+    background:linear-gradient(180deg,#16113488,#1b1033f5),url(assets/video/fangbangri.webp) center/cover;
+    filter:blur(16px);
+  }
+  body:has(#screen[data-phase="menu"]) .app { box-shadow:0 0 0 1px #ffe2a355,0 16px 76px #160f2cba; }
+}
+.home53 .season53 { border-color:#ffd28f91; background:#251d34bf; backdrop-filter:blur(12px); }
+.home53 .lobby53 { background:linear-gradient(0deg,#19152aff,#221d36 60%,transparent); }
+.home53 .talent53 { border-color:#f9d49a40; background:#ffdeb00c; }
+.home53 .pick53[aria-pressed=true] { box-shadow:0 0 0 2px #ffda88,0 0 18px #fea64044; }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .home53 .pick53:hover { transform:translateY(-3px); filter:brightness(1.1); }
+}

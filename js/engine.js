@@ -157,11 +157,11 @@
   /* 英雄天赋中写进属性的部分（其余在引擎里按 heroId 执行） */
   function talentMods(heroId) {
     switch (heroId) {
-      case 'chatgpt': return { extraEvery: 4, extraCount: 2, extraPct: 0.38, talentFreezeEvery: 4, talentFreezeDur: 0.8 };
+      case 'chatgpt': return { extraEvery: 4, extraCount: 2, extraPct: CONFIG.legacy ? 0.38 : 0.55, talentFreezeEvery: 4, talentFreezeDur: 0.8 };
       case 'deepseek': return { extraEvery: 3, extraCount: 1, extraPct: 0.60, ultHealPct: 0.10 };
       case 'gemini': return { extraEvery: 3, extraCount: 1, extraPct: 0.46, mirrorHastePct: 0.22 };
       case 'claude': return { startShieldPct: 0.08, shieldArmorPct: 0.06 };
-      case 'qwen': return { summonOnStart: 1, summonCap: 1, summonDmgPct: 0.25 };
+      case 'qwen': return { summonOnStart: 1, summonCap: 1, summonDmgPct: CONFIG.legacy ? 0.25 : 0.10 };
       case 'grok': return { markDmgPct: 0.50, talentMarkEvery: 3 };
       case 'minimax': return { extraEvery: 3, extraCount: 2, extraPct: 0.42, critEnergy: 10, sonicExtra: 1 };
       case 'kimi': return { healOnAttackEvery: 3, healOnAttackPct: 0.35, regenPct: 0.008, healOnUltPct: 0.18, shieldOnUltPct: 0.10 };
@@ -276,9 +276,9 @@
     const base=CONFIG.legacy && hero.previousBase || hero.base;
     st.maxHp = Math.round(base.hp * (1 + (total.hpPct || 0)) * HP_SCALE);
     st.atk = round1(base.atk * (1 + (total.atkPct || 0) + (total.atkPer10GoldPct || 0) * Math.floor(gold / 10)));
-    st.interval = clamp(hero.base.interval / (1 + (total.hastePct || 0)), 0.30, 6);
-    st.critRate = clamp(hero.base.crit + (total.critRate || 0), 0, 0.85);
-    st.critDmg = hero.base.critDmg + (total.critDmg || 0);
+    st.interval = clamp(base.interval / (1 + (total.hastePct || 0)), 0.30, 6);
+    st.critRate = clamp(base.crit + (total.critRate || 0), 0, 0.85);
+    st.critDmg = base.critDmg + (total.critDmg || 0);
     // 反伤和护盾转伤高额叠加后保留成长，避免完全靠挨打反杀。
     if(!CONFIG.legacy){
       if(st.thornsPct>.30)st.thornsPct=.30+(st.thornsPct-.30)*.4;
@@ -919,7 +919,10 @@
       const nonSummon = enemies.filter((u) => u.kind !== 'summon');
       const summons = enemies.filter((u) => u.kind === 'summon');
       let target;
-      if (!nonSummon.length) {
+      // 只覆盖主动寻敌，保留锁定、随机与群攻技能的目标规则。
+      if (this.trial?.focusUntil > this.time && attacker.side === 'left' && this.trial.boss.alive) {
+        target = this.trial.boss;
+      } else if (!nonSummon.length) {
         target = summons[Math.floor(this.rand() * summons.length)];
       } else if (!summons.length) {
         target = attacker.kind === 'mob' ? nonSummon[Math.floor(this.rand() * nonSummon.length)] : nonSummon.slice().sort((a, b) => a.hp - b.hp)[0];
@@ -1273,7 +1276,10 @@
       const n = attacker.attackCount;
       const first = n === 1;
       // 普攻本身（可暴击、受普攻加成）
-      const res = this._strike(attacker, target, 1, { category: 'basic', first, label: '' }, ev);
+      // 万相开源只强化下一次出手，被闪避也消耗，不改变之后的普攻。
+      const mult = attacker.volley || 1;
+      if (attacker.volley) attacker.volley = 0;
+      const res = this._strike(attacker, target, mult, { category: 'basic', first, label: '' }, ev);
       if (!attacker.alive) return;
       if (attacker.kind==='hero' && res && res.dealt>0 && st.boltPct) this._charge(attacker,1,target,ev);
       if (!attacker.alive) return;
@@ -1362,9 +1368,9 @@
           const targets = this.units.filter((x) => x.alive && x.side !== u.side);
           for (const tg of targets) {
             if (!u.alive) break;
-            this._strike(u, tg, 1.6 * up, { category: 'ult', canCrit: false, canDodge: true, label: '霜语' }, ev);
-            if (tg.alive) {
-              this.applyFreeze(tg, 1.2, ev, u, true);
+            const hit = this._strike(u, tg, 1.6 * up, { category: 'ult', canCrit: false, canDodge: true, label: '霜语' }, ev);
+            if (tg.alive && (CONFIG.legacy || !hit?.dodged)) {
+              this.applyFreeze(tg, CONFIG.legacy ? 1.2 : 0.9, ev, u, true);
             }
           }
           for (let i = 0; i < 5; i++) {
@@ -1392,18 +1398,22 @@
         }
         case 'claude': {
           this.gainShield(u, u.maxHp * 0.12 * up, ev, 'ult');
-          u.pendingStrike = { at: t + 0.65, mult: 2.4 * up, shieldBonus: 0.4 * up, label: '深度思考' };
+          u.pendingStrike = { at: t + 0.65, mult: (CONFIG.legacy ? 2.4 : 3) * up, shieldBonus: (CONFIG.legacy ? 0.4 : 0.28) * up, label: '深度思考' };
           if (ev) ev.push({ type: 'status', status: 'charge', target: u.uid, source: u.uid, at: t });
           break;
         }
         case 'qwen': {
           for (let i = 0; i < 2; i++) this.spawnSummon(u, 'butterfly', ev);
           const bfs = this._ownerButterflies(u);
-          bfs.forEach((bf, i) => { bf.nextAttackAt = Math.min(bf.nextAttackAt, t + 0.12 + i * 0.06); });
+          bfs.forEach((bf, i) => {
+            if (!CONFIG.legacy) bf.volley = up * (1 + 0.06 * (bfs.length - 1));
+            bf.nextAttackAt = Math.min(bf.nextAttackAt, t + 0.12 + i * 0.06);
+          });
           break;
         }
         case 'grok': {
-          const tg = pick();
+          const marked = !CONFIG.legacy && this.units.find(x=>x.alive && x.side!==u.side && x.markUntil>t);
+          const tg = marked || pick();
           if (tg) {
             this.applyMark(tg, 5, u, ev);
             this._strike(u, tg, 3.0 * up, { category: 'ult', canCrit: false, canDodge: true, label: 'X 审判' }, ev);
@@ -1570,6 +1580,7 @@
     _judgeByHp() {
       const val = (side) => this.units.filter((u) => u.side === side && u.alive).reduce((s, u) => s + u.hp / u.maxHp + (u.shield / u.maxHp) * 0.5, 0);
       const l = val('left'), r = val('right');
+      if (this.mode === 'pvp') this.timeoutScores = [l, r];
       if (Math.abs(l - r) < 1e-6) return this.rand() < 0.5 ? 'left' : 'right';
       return l > r ? 'left' : 'right';
     }
@@ -1627,9 +1638,11 @@
         sudden: !!this.sudden, timedOut: !!this.timedOut, endReason: this.timedOut ? 'timeout' : 'ko',
         rightDead,
       };
+      if (this.timedOut && this.timeoutScores) this.result.timeoutScores = this.timeoutScores;
       if (this.trial) {
         this.result.trial = { ...this.trial.award(), stats:{...this.trial.stats}, seed:this.seed, round:this.round,
           enemies:this.trial.foes.map(u=>({id:u.mobId,hp:u.hp,maxHp:u.maxHp})) };
+        if (this.trial.focusUntil) this.result.trial.focusSeconds = this.trial.focusUntil;
       }
       if (ev) ev.push({ type: 'end', winner, at: this.time, result: this.result });
     }

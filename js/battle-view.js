@@ -2371,6 +2371,15 @@
       const out=document.getElementById('trial-live');
       if(!out)return;
       const {boss,stats}=tr;
+      if (tr.focusUntil && !ab.focusEnded) {
+        const left = !b.finished && boss.alive ? Math.ceil(tr.focusUntil-b.time) : 0;
+        if (left!==ab.focusLeft) {
+          const timer=document.getElementById('focus-timer');
+          if (timer) timer.textContent=left>0?'集火 '+left+' 秒':'首领战';
+          ab.focusLeft=left;
+          ab.focusEnded=left<=0;
+        }
+      }
       // 奖励档位与画面血条同步。清场后仍取引擎含额外奖励的结算值。
       const p = tr.foes.some(u => ab.vis[u.uid].hpAt > ab.vt)
         ? G.TRIALS.score(b.round, tr.foes.map(u => ({ maxHp: u.maxHp, hp: ab.vis[u.uid].hp })))
@@ -2506,7 +2515,7 @@
     stop();
     const canvas = document.getElementById('battle-canvas');
     if (!canvas) return null;
-    const setup = opts.mode === 'pve' ? GAME.getPveBattle() : GAME.getPvpBattle();
+    const setup = opts.setup || (opts.mode === 'pve' ? GAME.getPveBattle() : GAME.getPvpBattle());
     if (!setup) return null;
     if(setup.trial && G.TRIAL_ART) for(const m of setup.right) G.TRIAL_ART.load(m.mobId);
     const battle = new E.Battle(setup);

@@ -274,6 +274,7 @@ button:enabled,a,select,summary {cursor:pointer}
 .reward53 .db-chip{font-size:11px}
 #trial-live{color:#ffe594;font-size:12px;font-weight:700;text-align:center;white-space:normal;min-height:19px;line-height:1.55}
 #trial-live.charging{color:#ffaba6;background:#672f40;border-radius:6px}
+#focus-timer{color:#ffdc88;font-variant-numeric:tabular-nums}
 .battle-screen .bi-hints{font-size:11px;line-height:1.5}
 .battle-screen .bi-row{font-size:10.5px}
 @media(max-height:739px){
@@ -423,3 +424,149 @@ button:enabled,a,select,summary {cursor:pointer}
   .fate-check58{top:7px;right:8px}
 }
 @media(max-height:525px){.fate-preview58>div{display:none}}
+
+/* 夜市 · 每盏亮灯代表本轮还可以抽一次。 */
+.draw-lights,.draw-lights>span{display:inline-flex;align-items:center;gap:10px;color:#ffdf9d;font-size:12px;font-weight:700}
+.draw-lights>span{gap:6px}
+.draw-lights i{display:block;width:12px;height:14px;position:relative;border-radius:45%;
+  color:#776784;background:#554860;box-shadow:inset 0 0 0 1px currentColor}
+.draw-lights i::before,.draw-lights i::after{content:"";position:absolute;inset:-2px 3px auto;height:2px;background:currentColor}
+.draw-lights i::after{top:auto;bottom:-2px;box-shadow:0 3px currentColor;transform:scaleX(.65)}
+.draw-lights .lit{color:#ffd08a;background:linear-gradient(90deg,#ef774b,#ffcb75 35% 65%,#ef774b);box-shadow:0 0 9px #fc965e70}
+.draw-panel .draw-title{font-size:17px}
+.draw-panel .pool-line{padding:0;background:none;border:none;margin:9px 0 6px}
+.odds-track{display:flex;gap:2px;border-radius:3px;overflow:hidden;height:6px}
+.draw-panel .rates53{gap:2px;margin:5px 0 12px}
+.draw-panel .rates53 span{background:none;padding:0;line-height:1.45}
+.draw-panel .rates53 .unavailable{opacity:.58}
+.draw-panel .draw-btn{position:relative;background:linear-gradient(#ffdb87,#ecac45);border-color:#975325;color:#372331}
+.draw-btn span{position:absolute;right:16px;font-size:14px;display:flex;align-items:center;gap:4px}
+.draw-spend{font-size:12px;text-align:center;margin-top:10px;color:#e6dbf0}
+.draw-spend.caution{color:#ffd898;font-weight:800}
+.path-tip{display:flex;align-items:center;gap:11px}
+.path-tip img{width:45px;aspect-ratio:1;border-radius:9px;object-fit:cover;box-shadow:0 1px 0 1px var(--line)}
+.path-tip span{margin:0}
+.path-tip b{display:block;margin-bottom:3px;color:var(--teal-dark)}
+
+/* 选牌时收起无法使用的摊位、进场操作，留出完整卡面。 */
+.screen-pad.picking59{
+  color:var(--cream);background:radial-gradient(ellipse at 90% 0%,#563748,transparent 65%),#262136;
+  padding:18px 12px calc(14px + var(--safe-bottom));gap:8px
+}
+.picking59 .draw-head,.pick-path{padding-inline:6px}
+.picking59 h2{font-size:21px;line-height:1.4}
+.pick-path{display:flex;align-items:center;justify-content:space-between;color:#dfd1e6;font-size:13px}
+.pick-path b,.pick-path button{color:#ffdd98}
+.pick-path button{background:none;border:0;padding:6px 0 6px 16px;font-size:13px;font-weight:bold}
+.picking59 .shop-body{padding:5px 4px;scrollbar-color:#977e99 transparent}
+.picking59 .offer-list{gap:12px;margin-block:auto}
+.picking59 .offer-card::before{display:none}
+.picking59 .offer-card.flip:not(.revealed){pointer-events:none}
+.picking59 .shop-body .offer-card .oc-face{display:flex;align-items:center;gap:13px;padding:18px 14px;border:2px solid var(--rc);box-shadow:0 3px #110e1a}
+.picking59 .oc-face::before{display:none}
+.picking59 .oc-back{border-color:var(--rc);background:repeating-linear-gradient(45deg,#382f4e 0 9px,#40354f 9px 11px)}
+.picking59 .offer-card.flip.revealed .oc-inner{transition-duration:.28s}
+.picking59 .shop-body .offer-card .offer-name{font-size:18px}
+.picking59 .offer-head{gap:7px}
+.picking59 .offer-head em{margin-left:auto;font-style:normal;font-size:12px;font-weight:bold;color:var(--coral-dark)}
+.picking59 .offer-desc{margin:6px 0;font-size:14px}
+.picking59 .skill-copy{min-width:0;flex:1}
+.skill-gain{display:flex;gap:2px 10px;align-items:baseline;flex-wrap:wrap;line-height:1.5;font-size:12px;color:var(--teal-dark)}
+.skill-gain .nudge53{margin:0;font-size:inherit}
+.skill-seal{display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;width:60px;
+  border-radius:9px;background:radial-gradient(ellipse at top,#493b54,#201d2f);border:1px solid #483e55;
+  overflow:hidden;font-size:12px;line-height:1.25;font-weight:800;color:#fff2db;padding:3px 0 7px}
+.skill-seal img{width:100%;aspect-ratio:1;transform:scale(1.13)}
+.chain-draw{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #655773;border-radius:12px;
+  background:#3b324b;padding:12px 14px;font-size:14px;color:#ffdfa6;text-align:left;line-height:1.55}
+.chain-draw small{display:block;font-size:12px;color:#f3e7f1}
+.chain-draw i{width:42px;height:24px;border-radius:12px;flex:none;background:#221d30;display:flex;align-items:center;padding:3px}
+.chain-draw i::before{content:"";width:18px;height:18px;border-radius:50%;background:#ddd1df;transition:transform .14s ease}
+.chain-draw[aria-checked=true]{background:#205651;border-color:#489c8b}
+.chain-draw[aria-checked=true] i{background:#ffce74}
+.chain-draw[aria-checked=true] i::before{background:#43314c;transform:translateX(18px)}
+.chain-draw.stopped{background:transparent;border:0;padding-block:4px;justify-content:center;text-align:center}
+.chain-receipt{padding-inline:6px;color:#a9eddb;font-size:12px;line-height:1.4}
+.picking59 button:focus-visible,.draw-panel button:focus-visible{outline-color:#ffe09e}
+@media (max-height:739px),(max-width:359px){
+  .screen-pad.picking59{padding:9px 8px calc(8px + var(--safe-bottom));gap:4px}
+  .picking59 .shop-body .offer-card .oc-face{padding:10px 11px;gap:9px}
+  .picking59 .shop-body .offer-card .offer-name{font-size:16px}
+  .picking59 .offer-list{gap:8px}
+  .picking59 .offer-desc{margin:3px 0;font-size:12px;line-height:1.45}
+  .picking59 .skill-gain{font-size:11.5px}
+  .skill-seal{width:46px;font-size:11px;padding:1px 0 5px}
+  .chain-draw{padding:8px 11px}
+  .draw-panel .rates53{margin-bottom:8px}
+}
+@media (max-height:625px){
+  .picking59 .shop-body .offer-card .oc-face{padding:7px 9px}
+  .picking59 h2{font-size:18px}
+  .picking59 .offer-list{gap:6px}
+  .pick-path button{padding-block:3px}
+}
+
+/* 换牌试演 · 对照表只比较同一次擂台的两个结果。 */
+.spar-tab{color:var(--teal-dark)}
+.summary-screen:has(.spar-tab.active) :is(.stage-head,.result-banner){display:none}
+.summary-screen:has(.spar-tab.active) .sum-body{padding-inline:2px}
+.spar59{color:#fff3dc;background:#30283f;border-radius:12px;padding:11px 12px 10px}
+.spar-head{display:flex;align-items:center;justify-content:space-between;text-align:center;gap:5px}
+.spar-head img{width:42px;aspect-ratio:1;object-fit:cover;border:1px solid #b39980;border-radius:9px}
+.spar-head b{font-size:16px;color:#ffdb94}
+.spar-head small{display:block;font-size:11px;line-height:1.7;color:#e3d5ea}
+.spar-compare{font-size:12px;font-variant-numeric:tabular-nums;margin-block:9px}
+.spar-compare div{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;min-height:23px;gap:2px;text-align:center}
+.spar-compare div:first-child{border-bottom:1px solid #ffffff32;margin-bottom:3px;color:#ffdb94}
+.spar-compare span{color:#e1d3e6;text-align:left}
+.spar-compare .won{color:#92eac2}
+.spar-compare .lost{color:#ffa597}
+.timeout-rule{font-size:12px;line-height:1.55;background:#30283f;color:#e8dcee}
+.timeout-rule b{display:block;margin-bottom:3px;color:#ffdb94;font-size:13px}
+.sum-body>.timeout-rule{padding:9px 11px;border-radius:10px}
+.spar59 .timeout-rule{padding:7px 0;border-top:1px solid #ffffff32}
+.spar-watch{display:flex;gap:8px}
+.spar-watch button{flex:1;padding:8px 0;background:#514460;color:var(--cream);border:1px solid #695478;border-radius:7px;font-size:13px;font-weight:800}
+.spar-watch button+button{background:#ffcd79;border-color:#faac4d;color:#362537}
+.spar-watch button:disabled{opacity:.48;cursor:default}
+.spar-out{color:var(--ink-2);font-size:12px;padding:3px 2px 0}
+.spar-out label,.spar-label{display:flex;gap:9px;align-items:center;font-size:13px;font-weight:800}
+.spar-out select{min-width:0;flex:1;padding:7px;font:inherit;color:var(--ink);border:1px solid #bda381;border-radius:7px;background:var(--panel)}
+.spar-out select:focus-visible{outline:2px solid var(--teal)}
+.spar-out p{line-height:1.5;padding-top:4px}
+.spar-label{justify-content:space-between;padding-inline:2px;margin:2px 0 0}
+.spar-label span{font-size:12px;color:#745536;font-weight:500}
+.spar-pick{display:flex;text-align:left;align-items:center;gap:9px;line-height:1.5;font-size:12px;color:var(--ink-2);
+  border:1px solid #d4bc98;border-radius:10px;padding:7px 10px 7px 7px;background:var(--panel)}
+.spar-pick b{display:block;color:var(--ink);font-size:14px}
+.spar-pick i{flex:none;width:20px;height:20px;border-radius:50%;border:1px solid #bba88e;display:grid;place-items:center;margin-left:auto}
+.spar-pick[aria-pressed=true]{background:#e2f2e9;border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.spar-pick[aria-pressed=true] i{background:var(--teal-dark);border-color:var(--teal-dark)}
+.spar-pick[aria-pressed=true] i::after{content:"✓";color:#fff;font:700 14px/1 var(--font)}
+.spar-pick .skill-seal{width:42px;padding:0 0 4px;font-size:10.5px}
+@media(max-height:739px){
+  .spar59{padding:7px 9px}
+  .spar-head img{width:35px}
+  .spar-compare{font-size:11.5px;margin-block:5px}
+  .spar-compare div{min-height:19px}
+  .spar-pick{padding-block:5px}
+  .spar-out p{font-size:11.5px}
+}
+@media(max-width:359px){.spar-compare{font-size:11px}.spar-head small{font-size:10px}}
+
+/* 试炼前的战术选择，和进入下一轮的按钮保持在一起。 */
+.orders59{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;padding:8px;background:#31293f;
+  border-radius:12px;margin:0 0 8px;color:var(--cream);align-items:center}
+.orders59 button{background:none;border:none;color:inherit;line-height:1.3;font-weight:800;font-size:12px}
+.orders59>button{display:flex;align-items:center;gap:5px;padding:0;color:#ffdd98}
+.orders59 canvas{display:block;width:39px;height:39px}
+.orders59 div{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:8px;background:#1f1a2c}
+.orders59 div button{padding:8px 2px;border-radius:6px}
+.orders59 [aria-pressed=true]{background:var(--gold-soft);color:#3f2c27}
+.orders59 small{text-align:center;grid-column:span 2;color:#ecdfec;font-size:12px;line-height:1.5}
+.orders59~.btn-sub.only-tall{display:none!important}
+@media(max-width:359px){
+  .orders59{gap:3px 5px;padding:6px}
+  .orders59 canvas{width:29px;height:29px}
+  .orders59 button,.orders59 small{font-size:11px}
+}

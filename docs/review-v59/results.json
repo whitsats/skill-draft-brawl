@@ -1,0 +1,772 @@
+{
+  "scripts": {
+    "runner": "tests/sim_v59.mjs",
+    "baseline": "b4f557e"
+  },
+  "seeds": {
+    "keep": 20261227,
+    "balanced": 19393931,
+    "focus": 78234711
+  },
+  "main": {
+    "gamesPerGroup": 160,
+    "offset": 0,
+    "v58": {
+      "games": 480,
+      "battles": 23942,
+      "seconds": 291402.8,
+      "late": 2613,
+      "shortLate": 1259,
+      "timeout": 33,
+      "heroes": {
+        "gemini": {
+          "champ": 52,
+          "top4": 224,
+          "early": {
+            "n": 1920,
+            "wins": 978,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3371,
+            "wins": 1640,
+            "missedUlt": 123
+          },
+          "late": {
+            "n": 602,
+            "wins": 276,
+            "missedUlt": 111
+          }
+        },
+        "grok": {
+          "champ": 39,
+          "top4": 221,
+          "early": {
+            "n": 1920,
+            "wins": 1167,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3450,
+            "wins": 1557,
+            "missedUlt": 171
+          },
+          "late": {
+            "n": 569,
+            "wins": 248,
+            "missedUlt": 96
+          }
+        },
+        "deepseek": {
+          "champ": 44,
+          "top4": 248,
+          "early": {
+            "n": 1920,
+            "wins": 1061,
+            "missedUlt": 2
+          },
+          "mid": {
+            "n": 3476,
+            "wins": 1734,
+            "missedUlt": 198
+          },
+          "late": {
+            "n": 660,
+            "wins": 290,
+            "missedUlt": 114
+          }
+        },
+        "kimi": {
+          "champ": 68,
+          "top4": 246,
+          "early": {
+            "n": 1920,
+            "wins": 1018,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 3435,
+            "wins": 1768,
+            "missedUlt": 96
+          },
+          "late": {
+            "n": 682,
+            "wins": 348,
+            "missedUlt": 69
+          }
+        },
+        "minimax": {
+          "champ": 68,
+          "top4": 264,
+          "early": {
+            "n": 1920,
+            "wins": 955,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3465,
+            "wins": 1883,
+            "missedUlt": 130
+          },
+          "late": {
+            "n": 729,
+            "wins": 360,
+            "missedUlt": 92
+          }
+        },
+        "chatgpt": {
+          "champ": 94,
+          "top4": 247,
+          "early": {
+            "n": 1920,
+            "wins": 526,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3319,
+            "wins": 1733,
+            "missedUlt": 110
+          },
+          "late": {
+            "n": 687,
+            "wins": 464,
+            "missedUlt": 82
+          }
+        },
+        "qwen": {
+          "champ": 44,
+          "top4": 260,
+          "early": {
+            "n": 1920,
+            "wins": 1409,
+            "missedUlt": 4
+          },
+          "mid": {
+            "n": 3526,
+            "wins": 1766,
+            "missedUlt": 153
+          },
+          "late": {
+            "n": 688,
+            "wins": 250,
+            "missedUlt": 106
+          }
+        },
+        "claude": {
+          "champ": 71,
+          "top4": 210,
+          "early": {
+            "n": 1920,
+            "wins": 566,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 3256,
+            "wins": 1568,
+            "missedUlt": 89
+          },
+          "late": {
+            "n": 609,
+            "wins": 377,
+            "missedUlt": 49
+          }
+        }
+      },
+      "trials": {
+        "3": {
+          "n": 480,
+          "win": 480
+        },
+        "6": {
+          "n": 480,
+          "win": 422
+        },
+        "9": {
+          "n": 454,
+          "win": 363
+        },
+        "12": {
+          "n": 235,
+          "win": 156
+        }
+      }
+    },
+    "v59": {
+      "games": 480,
+      "battles": 23904,
+      "seconds": 286657.3,
+      "late": 2567,
+      "shortLate": 1267,
+      "timeout": 22,
+      "heroes": {
+        "gemini": {
+          "champ": 52,
+          "top4": 231,
+          "early": {
+            "n": 1920,
+            "wins": 1059,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 3405,
+            "wins": 1636,
+            "missedUlt": 162
+          },
+          "late": {
+            "n": 635,
+            "wins": 304,
+            "missedUlt": 95
+          }
+        },
+        "grok": {
+          "champ": 56,
+          "top4": 254,
+          "early": {
+            "n": 1920,
+            "wins": 1268,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3471,
+            "wins": 1620,
+            "missedUlt": 180
+          },
+          "late": {
+            "n": 658,
+            "wins": 316,
+            "missedUlt": 111
+          }
+        },
+        "deepseek": {
+          "champ": 45,
+          "top4": 233,
+          "early": {
+            "n": 1920,
+            "wins": 1041,
+            "missedUlt": 2
+          },
+          "mid": {
+            "n": 3461,
+            "wins": 1678,
+            "missedUlt": 199
+          },
+          "late": {
+            "n": 608,
+            "wins": 266,
+            "missedUlt": 103
+          }
+        },
+        "kimi": {
+          "champ": 66,
+          "top4": 231,
+          "early": {
+            "n": 1920,
+            "wins": 983,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 3370,
+            "wins": 1681,
+            "missedUlt": 93
+          },
+          "late": {
+            "n": 627,
+            "wins": 317,
+            "missedUlt": 68
+          }
+        },
+        "minimax": {
+          "champ": 64,
+          "top4": 251,
+          "early": {
+            "n": 1920,
+            "wins": 926,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3448,
+            "wins": 1827,
+            "missedUlt": 124
+          },
+          "late": {
+            "n": 681,
+            "wins": 335,
+            "missedUlt": 85
+          }
+        },
+        "chatgpt": {
+          "champ": 64,
+          "top4": 210,
+          "early": {
+            "n": 1920,
+            "wins": 525,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 3318,
+            "wins": 1666,
+            "missedUlt": 115
+          },
+          "late": {
+            "n": 595,
+            "wins": 358,
+            "missedUlt": 81
+          }
+        },
+        "qwen": {
+          "champ": 54,
+          "top4": 261,
+          "early": {
+            "n": 1920,
+            "wins": 1188,
+            "missedUlt": 2
+          },
+          "mid": {
+            "n": 3483,
+            "wins": 1801,
+            "missedUlt": 134
+          },
+          "late": {
+            "n": 661,
+            "wins": 280,
+            "missedUlt": 90
+          }
+        },
+        "claude": {
+          "champ": 79,
+          "top4": 249,
+          "early": {
+            "n": 1920,
+            "wins": 690,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 3358,
+            "wins": 1748,
+            "missedUlt": 99
+          },
+          "late": {
+            "n": 669,
+            "wins": 391,
+            "missedUlt": 66
+          }
+        }
+      },
+      "trials": {
+        "3": {
+          "n": 480,
+          "win": 480
+        },
+        "6": {
+          "n": 480,
+          "win": 419
+        },
+        "9": {
+          "n": 456,
+          "win": 363
+        },
+        "12": {
+          "n": 226,
+          "win": 160
+        }
+      },
+      "focus": {
+        "9": {
+          "n": 456,
+          "clear": 363,
+          "win": 367,
+          "up": 31,
+          "down": 21
+        },
+        "12": {
+          "n": 226,
+          "clear": 160,
+          "win": 151,
+          "up": 25,
+          "down": 21
+        }
+      }
+    }
+  },
+  "holdout": {
+    "gamesPerGroup": 80,
+    "offset": 534891,
+    "v58": {
+      "games": 240,
+      "battles": 11945,
+      "seconds": 142804.8,
+      "late": 1281,
+      "shortLate": 595,
+      "timeout": 13,
+      "heroes": {
+        "gemini": {
+          "champ": 17,
+          "top4": 108,
+          "early": {
+            "n": 960,
+            "wins": 511,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1680,
+            "wins": 758,
+            "missedUlt": 73
+          },
+          "late": {
+            "n": 279,
+            "wins": 125,
+            "missedUlt": 43
+          }
+        },
+        "kimi": {
+          "champ": 27,
+          "top4": 137,
+          "early": {
+            "n": 960,
+            "wins": 524,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1731,
+            "wins": 896,
+            "missedUlt": 57
+          },
+          "late": {
+            "n": 342,
+            "wins": 162,
+            "missedUlt": 37
+          }
+        },
+        "qwen": {
+          "champ": 29,
+          "top4": 133,
+          "early": {
+            "n": 960,
+            "wins": 708,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1768,
+            "wins": 919,
+            "missedUlt": 66
+          },
+          "late": {
+            "n": 346,
+            "wins": 131,
+            "missedUlt": 49
+          }
+        },
+        "deepseek": {
+          "champ": 22,
+          "top4": 119,
+          "early": {
+            "n": 960,
+            "wins": 544,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1732,
+            "wins": 834,
+            "missedUlt": 101
+          },
+          "late": {
+            "n": 317,
+            "wins": 145,
+            "missedUlt": 53
+          }
+        },
+        "claude": {
+          "champ": 38,
+          "top4": 121,
+          "early": {
+            "n": 960,
+            "wins": 291,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1682,
+            "wins": 909,
+            "missedUlt": 30
+          },
+          "late": {
+            "n": 332,
+            "wins": 185,
+            "missedUlt": 35
+          }
+        },
+        "minimax": {
+          "champ": 27,
+          "top4": 115,
+          "early": {
+            "n": 960,
+            "wins": 414,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1686,
+            "wins": 834,
+            "missedUlt": 54
+          },
+          "late": {
+            "n": 298,
+            "wins": 152,
+            "missedUlt": 36
+          }
+        },
+        "grok": {
+          "champ": 28,
+          "top4": 112,
+          "early": {
+            "n": 960,
+            "wins": 586,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 1720,
+            "wins": 810,
+            "missedUlt": 81
+          },
+          "late": {
+            "n": 311,
+            "wins": 147,
+            "missedUlt": 47
+          }
+        },
+        "chatgpt": {
+          "champ": 52,
+          "top4": 115,
+          "early": {
+            "n": 960,
+            "wins": 262,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1649,
+            "wins": 864,
+            "missedUlt": 58
+          },
+          "late": {
+            "n": 337,
+            "wins": 234,
+            "missedUlt": 42
+          }
+        }
+      },
+      "trials": {
+        "3": {
+          "n": 240,
+          "win": 240
+        },
+        "6": {
+          "n": 240,
+          "win": 218
+        },
+        "9": {
+          "n": 225,
+          "win": 168
+        },
+        "12": {
+          "n": 108,
+          "win": 70
+        }
+      },
+      "focus": {}
+    },
+    "v59": {
+      "games": 240,
+      "battles": 11971,
+      "seconds": 141554.8,
+      "late": 1315,
+      "shortLate": 653,
+      "timeout": 14,
+      "heroes": {
+        "gemini": {
+          "champ": 28,
+          "top4": 111,
+          "early": {
+            "n": 960,
+            "wins": 542,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1715,
+            "wins": 792,
+            "missedUlt": 79
+          },
+          "late": {
+            "n": 288,
+            "wins": 133,
+            "missedUlt": 52
+          }
+        },
+        "kimi": {
+          "champ": 40,
+          "top4": 132,
+          "early": {
+            "n": 960,
+            "wins": 506,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1706,
+            "wins": 883,
+            "missedUlt": 45
+          },
+          "late": {
+            "n": 369,
+            "wins": 203,
+            "missedUlt": 37
+          }
+        },
+        "qwen": {
+          "champ": 21,
+          "top4": 136,
+          "early": {
+            "n": 960,
+            "wins": 601,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1740,
+            "wins": 878,
+            "missedUlt": 74
+          },
+          "late": {
+            "n": 338,
+            "wins": 131,
+            "missedUlt": 57
+          }
+        },
+        "deepseek": {
+          "champ": 18,
+          "top4": 123,
+          "early": {
+            "n": 960,
+            "wins": 543,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1721,
+            "wins": 810,
+            "missedUlt": 87
+          },
+          "late": {
+            "n": 324,
+            "wins": 148,
+            "missedUlt": 50
+          }
+        },
+        "claude": {
+          "champ": 37,
+          "top4": 124,
+          "early": {
+            "n": 960,
+            "wins": 369,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1702,
+            "wins": 930,
+            "missedUlt": 40
+          },
+          "late": {
+            "n": 360,
+            "wins": 198,
+            "missedUlt": 33
+          }
+        },
+        "minimax": {
+          "champ": 21,
+          "top4": 103,
+          "early": {
+            "n": 960,
+            "wins": 403,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1674,
+            "wins": 818,
+            "missedUlt": 55
+          },
+          "late": {
+            "n": 293,
+            "wins": 134,
+            "missedUlt": 52
+          }
+        },
+        "grok": {
+          "champ": 30,
+          "top4": 117,
+          "early": {
+            "n": 960,
+            "wins": 622,
+            "missedUlt": 1
+          },
+          "mid": {
+            "n": 1742,
+            "wins": 852,
+            "missedUlt": 95
+          },
+          "late": {
+            "n": 326,
+            "wins": 149,
+            "missedUlt": 51
+          }
+        },
+        "chatgpt": {
+          "champ": 45,
+          "top4": 114,
+          "early": {
+            "n": 960,
+            "wins": 254,
+            "missedUlt": 0
+          },
+          "mid": {
+            "n": 1632,
+            "wins": 853,
+            "missedUlt": 50
+          },
+          "late": {
+            "n": 332,
+            "wins": 219,
+            "missedUlt": 48
+          }
+        }
+      },
+      "trials": {
+        "3": {
+          "n": 240,
+          "win": 240
+        },
+        "6": {
+          "n": 240,
+          "win": 220
+        },
+        "9": {
+          "n": 227,
+          "win": 180
+        },
+        "12": {
+          "n": 116,
+          "win": 78
+        }
+      },
+      "focus": {
+        "9": {
+          "n": 227,
+          "clear": 180,
+          "win": 181,
+          "up": 10,
+          "down": 11
+        },
+        "12": {
+          "n": 116,
+          "clear": 78,
+          "win": 77,
+          "up": 9,
+          "down": 10
+        }
+      }
+    }
+  }
+}

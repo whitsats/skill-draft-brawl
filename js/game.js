@@ -656,6 +656,36 @@
 
   function drawCostNow(p) { return E.drawCost(loadoutOf(p), run.drawsUsed || 0); }
   function freeDrawsAvailable(p) { return Math.max(0, E.computeMeta(loadoutOf(p)).freeDraws); }
+  function drawPrice(p) {
+    const free = freeDrawsAvailable(p) > (run.freeDrawsUsed || 0);
+    return { free, cost: free ? 0 : drawCostNow(p) };
+  }
+  // 不试抽、不预占。卡面显示和实际扣费都用这份预算，收牌后还要再核对一次。
+  function drawBudget() {
+    if (!run || run.phase !== 'shop' || fatePending()) return null;
+    const p = run.players[0], {cost} = drawPrice(p);
+    const balance = p.gold - cost;
+    const interest = run.round < C.maxRounds ? E.interestFor(balance, p) : null;
+    const loss = interest == null ? 0 : nextInterest() - interest;
+    const attackLoss = balance >= 0 && Math.floor(p.gold / 10) !== Math.floor(balance / 10)
+      ? +(E.computeStats(p,{gold:p.gold}).atk - E.computeStats(p,{gold:balance}).atk).toFixed(1) : 0;
+    const count = C.pickCount + E.computeMeta(p).extraOffer;
+    // 正在选牌时，未选的会回池。先看仍有机会凑出的种数，选完再按实有库存检查。
+    const names = new Set(rollableCards(p).map(c=>c.id));
+    for (const id of run.drawOffer || []) names.add(id);
+    const available = Math.min(count, names.size);
+    let stop = '';
+    if (run.drawsUsed >= C.maxDraws) stop = '本轮抽完';
+    else if (balance < 0) stop = '金币不足';
+    else if (run.drawsUsed === C.maxDraws - 1) stop = '最后一抽需手动';
+    else if (run.drawOffer && run.drawCostPaid == null) stop = '旧牌面需手动续抽';
+    else if (run.drawCostPaid != null && cost !== run.drawCostPaid) stop = '抽价变化';
+    else if (loss) stop = '下轮利息 −' + loss;
+    else if (attackLoss) stop = '理财攻击 −' + attackLoss;
+    else if (!p.wished && run.round >= LAMP.start && p.gold >= LAMP.cost && balance < LAMP.cost) stop = '保留星灯费用';
+    else if (available < count) stop = '候选不足 ' + count + ' 种';
+    return {cost, balance, interest, loss, attackLoss, available, stop};
+  }
   function canDraw() {
     if (!run || run.phase !== 'shop' || run.drawOffer) return { ok: false, why: '当前不能抽卡' };
     if (run.drawsUsed >= C.maxDraws) return { ok: false, why: '本轮抽卡次数已用完' };
@@ -668,10 +698,9 @@
     const rollable = open.some((c) => (run.players[0].cards[c.id] || 0) < D.MAX_STAR);
     if (!rollable) return { ok: false, noCards: true, why: '牌池余牌均已满星' };
     const p = run.players[0];
-    const cost = drawCostNow(p);
-    const freeLeft = Math.max(0, freeDrawsAvailable(p) - (run.freeDrawsUsed || 0));
-    if (freeLeft <= 0 && p.gold < cost) return { ok: false, why: `金币不足（需要 ${cost}）` };
-    return { ok: true, cost: freeLeft > 0 ? 0 : cost, free: freeLeft > 0 };
+    const {free,cost} = drawPrice(p);
+    if (p.gold < cost) return { ok: false, why: `金币不足（需要 ${cost}）` };
+    return { ok: true, cost, free };
   }
 
   function attemptDraw() {
@@ -684,6 +713,7 @@
     if (chk.free) run.freeDrawsUsed = (run.freeDrawsUsed || 0) + 1;
     else p.gold -= chk.cost;
     run.drawsUsed++;
+    run.drawCostPaid = chk.cost;
     run.drawOffer = offer;
     run.notice = null;
     saveRun();
@@ -718,15 +748,25 @@
     return { card, star, upgraded: oldStar > 0, maxed: star >= D.MAX_STAR, synergyUp, maxedUp, overflowUp, beforeTier, afterTier };
   }
 
-  function pickOffer(cardId) {
+  function pickOffer(cardId, options) {
     if (fatePending()) return {ok:false, why:'命运祈愿需要选择两张'};
     if (!run || run.phase !== 'shop' || !run.drawOffer) return { ok: false, why: '没有待选的技能牌' };
     if (!run.drawOffer.includes(cardId)) return { ok: false, why: '这张牌不在本次抽卡里' };
     const p = run.players[0];
+    const chain = !C.legacy && options?.chain === true && !drawBudget().stop;
     const rest = run.drawOffer.filter((id) => id !== cardId);
     releaseCopies(rest);
     run.drawOffer = null;
     const res = applyCard(p, cardId, 'draw');
+    if (chain) {
+      const budget = drawBudget();
+      if (!budget.stop) {
+        const next = attemptDraw();
+        if (next.ok) return {ok:true, ...res, next};
+        res.stopped = next.why;
+      } else res.stopped = budget.stop;
+    }
+    delete run.drawCostPaid;
     saveRun();
     return Object.assign({ ok: true }, res);
   }
@@ -1136,8 +1176,16 @@
     const rule={3:'429 反伤 25%，优先补回复',6:'12 秒前清随从，少挨裁切',9:'429 反伤 25%，回声机半血加速',12:'两次计费，大招破盾翻倍'}[round];
     return wave.map(m=>m.name).join(' · ')+'。'+rule;
   }
+  function setBossFocus(enabled) {
+    if (C.legacy || run?.phase!=='summary' || run.tournamentOver || !G.TRIALS.focusSeconds[run.round+1]) return false;
+    if (enabled) run.focusRound = run.round+1;
+    else delete run.focusRound;
+    saveRun();
+    return true;
+  }
   function trialSetup(p,seed) {
-    return {seed,mode:'pve',round:run.round,trial:!C.legacy,left:[heroSpec(p,'left')],right:trialWave()};
+    const focusBoss = !C.legacy && p.isPlayer && run.focusRound===run.round;
+    return {seed,mode:'pve',round:run.round,trial:!C.legacy,focusBoss,left:[heroSpec(p,'left')],right:trialWave()};
   }
   // 所有席位先按同一批怪物结算，再按席位轮流领第一、第二、第三张牌。
   function settleTrials(playerResult) {
@@ -1199,6 +1247,8 @@
     if (!run || run.phase !== 'pve') return run ? run.phase : null;
     if (!C.legacy) {
       if (!result?.trial || result.trial.round!==run.round || result.trial.seed!==run.pveSeed || run.settledRound===run.round) return run.phase;
+      if (!!result.trial.focusSeconds !== (run.focusRound===run.round)) return run.phase;
+      delete run.focusRound;
       return settleTrials(result);
     }
     const p = run.players[0];
@@ -1674,6 +1724,15 @@
       round, pairs: run.pairs || [], bye: run.bye, playerBye, playerPairIndex, playerWon: playerWonFinal,
       log, hpBefore: hpBeforeAll, playerHpBefore: hpBeforeAll[0], playerHpAfter: P.hp, playerHpLoss,
     };
+    // 只留刚打完的擂台。出局后 AI 还会继续换牌，不能借用 players 中的引用。
+    if (!C.legacy && !playerBye && playerBattleResult?.mode === 'pvp') {
+      const {left, right} = playerBattleResult;
+      run.lastRound.replay = {
+        setup: JSON.parse(JSON.stringify(getPvpBattle())),
+        hp: [left.heroHp, right.heroHp], maxHp: [left.heroMaxHp, right.heroMaxHp],
+      };
+      if (playerBattleResult.timeoutScores) run.lastRound.replay.timeoutScores = playerBattleResult.timeoutScores.slice();
+    }
     rememberMatches(round, run.pairs || [], run.bye);
 
     // 排名与结束判定：分清「玩家离场」与「赛事完赛」
@@ -1846,6 +1905,38 @@
     };
   }
 
+  // 试演只看当轮解锁的技能，不要求共享池还有余量。独立随机数不推进夜市或对阵。
+  function rehearsalOptions() {
+    const setup = run?.lastRound?.replay?.setup;
+    if (!setup || run.phase !== 'summary' || C.legacy) return null;
+    const hero = setup.left[0], cards = hero.loadout.cards;
+    const choices = {};
+    const pool = D.CARDS.filter(c=>isOpenedArch(c.arch) && inRotation(c) && c.unlock<=setup.round && !cards[c.id]);
+    const rand = E.makeRng(setup.seed ^ 0x59ca7d);
+    for (const id of Object.keys(cards)) {
+      if (cards[id] > D.MAX_STAR) continue;
+      const same = pool.filter(c=>c.grade===D.CARD_BY_ID[id].grade);
+      if (!same.length) continue;
+      const picks = [];
+      // 尽量给一个补主副修的机会，另外两张可跨系。
+      const preferred = same.filter(c=>c.arch===hero.mainArch || c.arch===hero.secondArch);
+      if (preferred.length) picks.push(preferred[Math.floor(rand()*preferred.length)].id);
+      const rest = same.filter(c=>!picks.includes(c.id));
+      while (rest.length && picks.length<3) {
+        picks.push(rest.splice(Math.floor(rand()*rest.length),1)[0].id);
+      }
+      choices[id] = picks;
+    }
+    return {setup, choices};
+  }
+  function rehearsalSetup(outId, inId) {
+    const options = rehearsalOptions();
+    if (!options || !Object.hasOwn(options.choices,outId) || !options.choices[outId].includes(inId)) return null;
+    const {setup} = options, hero = setup.left[0];
+    const cards = Object.fromEntries(Object.entries(hero.loadout.cards).map(([id,n])=>[id===outId?inId:id,n]));
+    return {...setup, left:[{...hero, loadout:{...hero.loadout, cards}}]};
+  }
+
   /* ---------------- 查询辅助（给 UI 用） ---------------- */
   function nextInterest() { return run ? E.interestFor(run.players[0].gold, loadoutOf(run.players[0])) : 0; }
   function currentMeta() { return run ? E.computeMeta(loadoutOf(run.players[0])) : E.computeMeta({ cards: {}, treasures: [], heroId: 'chatgpt' }); }
@@ -1862,20 +1953,20 @@
 
   G.GAME = {
     LAMP, onStall, fateCheck, beginFate, toggleFate, claimFate, fatePending,
-    drawOdds, wishCheck, wish, trialWave, trialHint, hpLabel,
+    drawOdds, wishCheck, wish, trialWave, trialHint, hpLabel, setBossFocus,
     init, newRun, loadMeta, saveMeta, loadRun, saveRun, clearRun,
     get run() { return run; }, get meta() { return meta; }, get storageBroken() { return storageBroken; }, get legacyRun() { return legacyRun; },
     loadoutOf, heroSpec, heroName, loadoutForPlayer: () => loadoutOf(run.players[0]),
     isPveRound, beatsOf, counterOf, poolArchLeft, poolArchCap, poolSummary, mainArchCounts, rivalsOf, rivalCrowdFor, poolLeft,
     draftPick, pickStartingSecond, finishDraft,
     activeCards, finaleOf, secondRivals, comboOf, canSwitchSecondArch, switchSecondArch, secondOptions, preferredSecond,
-    attemptDraw, pickOffer, canDraw, drawCostNow, nextInterest, currentMeta, freeDrawsAvailable,
+    attemptDraw, pickOffer, canDraw, drawCostNow, drawBudget, nextInterest, currentMeta, freeDrawsAvailable,
     shopItemPrice, canBuyShopItem, canRefreshShop, refreshShop, buyShopItem,
     sellCard, previewSellCard, canLockShop, lockShop, canSwitchMainArch, switchMainArch, aiReserve,
     canPromoteCard, promoteCard,
     finishPve, pickTreasure, enterPairing, startPvpBattle, resolveRound, advanceRound, showResult,
     battleStatsFor, continueTournamentStep, finishTournament,
-    getPveBattle, getPvpBattle, playerPair, opponentOf, standings, playerRanking, sortPlayers,
+    getPveBattle, getPvpBattle, rehearsalOptions, rehearsalSetup, playerPair, opponentOf, standings, playerRanking, sortPlayers,
     tierFor, isOpenedArch, cardPool, generateOffers, generateTreasureChoices,
   };
 })(window);

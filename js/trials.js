@@ -7,6 +7,7 @@
     12: {hp: .86, dps: 1,   interval: .35, armor: .06, freeze: .65},
   };
   const names = {6: ['cutter', '输出截稿机'], 9: ['echo', '复读回声机'], 12: ['meter', 'Token 计费主机']};
+  const focusSeconds = Object.freeze({9:4, 12:4});
   // 随从在新局生成时确定。R6 替换第一位，R9 从首领的份额划出 5.5% 给第二位。
   const guests = {6: ['truncated'], 9: ['wrapper', 'inject', 'gpu', 'overload']};
   // 只读取开场敌人。护盾、召唤物、英雄血量和胜负判定都不参与分档。
@@ -184,7 +185,8 @@
       const bonus = foes.every(u => !u.alive) ? E.pveGold(round, left[0].loadout) - 5 - round : 0;
       return score(round, foes, bonus);
     }
-    return {b, boss, hero, foes, stats, step, after, outcome, award, get due(){return due;}};
+    const focusUntil = boss && sample.focusBoss ? focusSeconds[round] || 0 : 0;
+    return {b, boss, focusUntil, hero, foes, stats, step, after, outcome, award, get due(){return due;}};
   }
   function test(E, sample, original, solo) {
     const fight = create(E, sample, original, solo);
@@ -200,5 +202,5 @@
       return [round,{guest,box:rnd()<rewards[round].chance?'card':'gold'}];
     }));
   }
-  root.TRIALS = {create, test, guests, score, rewards, thresholds, labels, plan, lineup, matchWave, attach, names};
+  root.TRIALS = {create, test, guests, score, rewards, thresholds, labels, plan, lineup, matchWave, attach, names, focusSeconds};
 })(typeof window !== 'undefined' ? window : globalThis);
